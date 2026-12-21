@@ -107,6 +107,17 @@
   "Name of the boat": "船名",
   "MMSI": "MMSI",
   "Call sign": "呼号",
+  "Type of the boat": "本船类型",
+  "Length of the boat": "本船长度",
+  "Beam of the boat": "本船宽度",
+  "Draft of the boat": "本船吃水",
+  "From the transponder": "来自应答器",
+  "Sailing boat": "帆船",
+  "Motor boat": "机动船",
+  "Hull": "船体",
+  "From length and beam": "根据长度和宽度",
+  "Monohull": "单体船",
+  "Catamaran": "双体船",
   "9 digits": "9 位数字",
-  "own_ship_help": "本船不是 AIS 目标：nmea 会忽略自身应答器的报文。空字段由应答器发送的内容补充。如果本船仍出现在目标中，请在此输入其 MMSI。"
+  "own_ship_help": "本船不是 AIS 目标：nmea 会忽略自身应答器的报文。空字段由应答器发送的内容补充。如果本船仍出现在目标中，请在此输入其 MMSI。 长度、宽度或吃水为 0 表示未知。B 类应答器不发送吃水：请在此输入，以便海图知道所需水深。"
 }

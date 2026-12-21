@@ -281,40 +281,28 @@ export function beaufort(knots: number | null): number | null {
     return Math.min(12, Math.round((Math.max(0, knots) / MS_TO_KN / 0.836) ** (2 / 3)));
 }
 
-/** The arrow of the wind has its full size from this wind speed on, kn */
-const FULL_ARROW_KN = 40;
+/** The drop of the wind has its full size from this wind speed on, kn */
+const FULL_DROP_KN = 40;
 
 /**
- * The arrow of the wind at the boat, for a wind from the north: it lies above the boat and points down at it. The
- * stronger the wind, the wider and longer it is.
+ * The drop of the wind at the boat, for a wind from the north: it lies above the boat, its tip points down at it. It is
+ * a little larger in a strong wind.
  *
- * @param knots the wind speed; without one the arrow is as small as in a calm
+ * @param knots the wind speed; without one the drop is as small as in a calm
  * @param gap from the middle of the boat to the tip
- * @returns the path around the middle of the boat, and how far the other end is away from there
+ * @returns the path around the middle of the boat, the radius of the round part and how far its middle is away
  */
-export function windArrow(knots: number | null, gap: number): { path: string; tail: number } {
-    const force = Math.min(Math.max(knots || 0, 0), FULL_ARROW_KN) / FULL_ARROW_KN;
-    const shaft = 1.5 + 7.5 * force;
-    const head = shaft + 5 + 2 * force;
-    const neck = gap + 12 + 10 * force;
-    const tail = gap + 36 + 32 * force;
+export function windDrop(knots: number | null, gap: number): { path: string; radius: number; center: number } {
+    const force = Math.min(Math.max(knots || 0, 0), FULL_DROP_KN) / FULL_DROP_KN;
+    const radius = 20 + 4 * force;
+    const center = gap + 2.15 * radius;
+    const at = (x: number, y: number): string => `${(x * radius).toFixed(2)} ${(-gap - y * radius).toFixed(2)}`;
+    // both flanks are slightly hollow at the tip and run smoothly into the circle
     return {
-        path: `M 0 ${-gap} L ${head} ${-neck} L ${shaft} ${-neck} L ${shaft} ${-tail} L ${-shaft} ${-tail} L ${-shaft} ${-neck} L ${-head} ${-neck} Z`,
-        tail,
+        path: `M ${at(0, 0)} C ${at(0.2, 0.75)} ${at(1, 1.3)} ${at(1, 2.15)} A ${radius} ${radius} 0 0 0 ${at(-1, 2.15)} C ${at(-1, 1.3)} ${at(-0.2, 0.75)} ${at(0, 0)} Z`,
+        radius,
+        center,
     };
-}
-
-/**
- * How far the middle of a label lies behind the end of an arrow, so that the two only just do not touch
- *
- * @param width width of the label
- * @param height height of the label
- * @param deg the direction of the arrow on the screen
- */
-export function labelDistance(width: number, height: number, deg: number): number {
-    const sin = Math.abs(Math.sin(deg * DEG_TO_RAD));
-    const cos = Math.abs(Math.cos(deg * DEG_TO_RAD));
-    return Math.min(sin ? width / 2 / sin : Infinity, cos ? height / 2 / cos : Infinity);
 }
 
 /** A rectangle on the screen */

@@ -524,6 +524,11 @@
     "boatName": "",
     "ownMmsi": "",
     "ownCallSign": "",
+    "boatType": "",
+    "boatHull": "",
+    "boatLength": 0,
+    "boatBeam": 0,
+    "boatDraft": 0,
     "substituteEnabled": false,
     "substituteTimeout": 10,
     "substitute": []
@@ -644,6 +649,133 @@
         "role": "text",
         "read": true,
         "write": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.boatType",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Type of the boat",
+          "de": "Art des Boots",
+          "ru": "Тип судна",
+          "pt": "Tipo de barco",
+          "nl": "Type boot",
+          "fr": "Type de bateau",
+          "it": "Tipo di barca",
+          "es": "Tipo de barco",
+          "pl": "Typ łodzi",
+          "uk": "Тип судна",
+          "zh-cn": "本船类型"
+        },
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false,
+        "states": {
+          "sail": "Sailing boat",
+          "motor": "Motor boat"
+        }
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.catamaran",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "The boat is a catamaran",
+          "de": "Das Boot ist ein Katamaran",
+          "ru": "Судно является катамараном",
+          "pt": "O barco é um catamarã",
+          "nl": "De boot is een catamaran",
+          "fr": "Le bateau est un catamaran",
+          "it": "La barca è un catamarano",
+          "es": "El barco es un catamarán",
+          "pl": "Łódź jest katamaranem",
+          "uk": "Судно є катамараном",
+          "zh-cn": "本船是双体船"
+        },
+        "type": "boolean",
+        "role": "indicator",
+        "read": true,
+        "write": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.length",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Length of the boat",
+          "de": "Länge des Boots",
+          "ru": "Длина судна",
+          "pt": "Comprimento do barco",
+          "nl": "Lengte van de boot",
+          "fr": "Longueur du bateau",
+          "it": "Lunghezza della barca",
+          "es": "Eslora del barco",
+          "pl": "Długość łodzi",
+          "uk": "Довжина судна",
+          "zh-cn": "本船长度"
+        },
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "unit": "m"
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.beam",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Beam of the boat",
+          "de": "Breite des Boots",
+          "ru": "Ширина судна",
+          "pt": "Boca do barco",
+          "nl": "Breedte van de boot",
+          "fr": "Largeur du bateau",
+          "it": "Larghezza della barca",
+          "es": "Manga del barco",
+          "pl": "Szerokość łodzi",
+          "uk": "Ширина судна",
+          "zh-cn": "本船宽度"
+        },
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "unit": "m"
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.draft",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Draft of the boat",
+          "de": "Tiefgang des Boots",
+          "ru": "Осадка судна",
+          "pt": "Calado do barco",
+          "nl": "Diepgang van de boot",
+          "fr": "Tirant d'eau du bateau",
+          "it": "Pescaggio della barca",
+          "es": "Calado del barco",
+          "pl": "Zanurzenie łodzi",
+          "uk": "Осадка судна",
+          "zh-cn": "本船吃水"
+        },
+        "type": "number",
+        "role": "value",
+        "read": true,
+        "write": false,
+        "unit": "m"
       },
       "native": {}
     },

@@ -107,6 +107,17 @@
   "Name of the boat": "Nome do barco",
   "MMSI": "MMSI",
   "Call sign": "Indicativo de chamada",
+  "Type of the boat": "Tipo de barco",
+  "Length of the boat": "Comprimento do barco",
+  "Beam of the boat": "Boca do barco",
+  "Draft of the boat": "Calado do barco",
+  "From the transponder": "Do transponder",
+  "Sailing boat": "Veleiro",
+  "Motor boat": "Barco a motor",
+  "Hull": "Casco",
+  "From length and beam": "A partir do comprimento e da boca",
+  "Monohull": "Monocasco",
+  "Catamaran": "Catamarã",
   "9 digits": "9 dígitos",
-  "own_ship_help": "O próprio barco não é um alvo AIS: o nmea ignora as mensagens do próprio transponder. Os campos vazios são preenchidos com o que o transponder envia. Se o barco ainda aparecer entre os alvos, introduza aqui o seu MMSI."
+  "own_ship_help": "O próprio barco não é um alvo AIS: o nmea ignora as mensagens do próprio transponder. Os campos vazios são preenchidos com o que o transponder envia. Se o barco ainda aparecer entre os alvos, introduza aqui o seu MMSI. Comprimento, boca ou calado 0 significa desconhecido. Os transponders de classe B não enviam o calado: introduza-o aqui, para que a carta saiba que profundidade é necessária."
 }

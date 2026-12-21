@@ -165,7 +165,7 @@ export class NmeaAdapter extends Adapter {
     private ownShip = new OwnShip({});
 
     /** What was published about the own boat, and the MMSI whose AIS objects are deleted */
-    private ownShipInfo: OwnShipInfo = { name: '', mmsi: '', callSign: '' };
+    private ownShipInfo?: OwnShipInfo;
 
     /** Replaces the values that the bus does not deliver; null if switched off */
     private substitutes: Substitutes | null = null;
@@ -243,6 +243,11 @@ export class NmeaAdapter extends Adapter {
             boatName: '',
             ownMmsi: '',
             ownCallSign: '',
+            boatType: '',
+            boatHull: '',
+            boatLength: 0,
+            boatBeam: 0,
+            boatDraft: 0,
             substituteEnabled: false,
             substituteTimeout: 10,
             substitute: [],
@@ -1343,13 +1348,28 @@ export class NmeaAdapter extends Adapter {
         }
     }
 
-    /** The name, the MMSI and the call sign of the boat, as soon as they are known */
+    /** Who and what the boat is, as soon as it is known */
     private async publishOwnShip(): Promise<void> {
         const info = this.ownShip.info;
-        const names: Record<keyof OwnShipInfo, string> = { name: 'boatName', mmsi: 'mmsi', callSign: 'callSign' };
+        const names: Record<keyof OwnShipInfo, string> = {
+            name: 'boatName',
+            mmsi: 'mmsi',
+            callSign: 'callSign',
+            boatType: 'boatType',
+            catamaran: 'catamaran',
+            length: 'length',
+            beam: 'beam',
+            draft: 'draft',
+        };
         for (const key of Object.keys(names) as (keyof OwnShipInfo)[]) {
-            if (info[key] && info[key] !== this.ownShipInfo[key]) {
-                await this.setState(`info.${names[key]}`, info[key], true);
+            if (info[key] === this.ownShipInfo?.[key]) {
+                continue;
+            }
+            // who the boat is stays until the transponder says it again. A draft that was taken out of the settings must
+            // not stay, the chart relies on it
+            const isIdentity = key === 'name' || key === 'mmsi' || key === 'callSign';
+            if (info[key] || !isIdentity) {
+                await this.setState(`info.${names[key]}`, info[key] === '' ? null : info[key], true);
             }
         }
         this.ownShipInfo = info;
@@ -1620,7 +1640,7 @@ export class NmeaAdapter extends Adapter {
 
         this.ownShip = new OwnShip(this.config);
         await this.publishOwnShip();
-        if (this.ownShipInfo.mmsi) {
+        if (this.ownShipInfo?.mmsi) {
             this.ownAisRemoved.add(this.ownShipInfo.mmsi);
             await this.removeAis(this.ownShipInfo.mmsi);
         }

@@ -586,6 +586,9 @@ function getByPath(tree: Record<string, any>, segments: string[]): any {
     return node;
 }
 
+/** The boat as AIS names its type */
+const AIS_SHIP_TYPES = { sail: { id: 36, name: 'Sailing' }, motor: { id: 37, name: 'Pleasure' } } as const;
+
 export class SignalKServer {
     private readonly adapter: ioBroker.Adapter;
     private readonly config: NmeaConfig;
@@ -651,6 +654,17 @@ export class SignalKServer {
         }
         if (info.callSign) {
             self.communication = { ...self.communication, callsignVhf: info.callSign };
+        }
+        const design: Record<string, unknown> = {
+            aisShipType: info.boatType && AIS_SHIP_TYPES[info.boatType],
+            length: info.length && { overall: info.length },
+            beam: info.beam,
+            draft: info.draft && { maximum: info.draft },
+        };
+        for (const [key, value] of Object.entries(design)) {
+            if (value) {
+                setByPath(self, `design.${key}`, { value, timestamp: new Date().toISOString(), $source: 'defaults' });
+            }
         }
     }
 

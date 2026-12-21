@@ -120,7 +120,7 @@ export type ChartPlotterSettings = InstanceSettings & {
     /** The URL of a chart of the own, with `{z}`, `{x}`, `{y}` or `{bbox}`; it replaces the map */
     customChart?: string;
     showDepths?: boolean;
-    /** The depth the boat needs, m: shallower water is dark on the chart and an alarm */
+    /** The depth the boat needs, m: shallower water is dark on the chart and an alarm. Empty: from its draft */
     safetyDepth?: number;
     showSeamarks?: boolean;
     showAis?: boolean;
@@ -132,9 +132,11 @@ export type ChartPlotterSettings = InstanceSettings & {
     /** 0: no track */
     trackHours?: number;
     showRings?: boolean;
-    /** The arrow of the true wind at the boat */
+    /** The true wind at the boat */
     showWind?: boolean;
     showInstruments?: boolean;
+    /** The dial beside the chart, until it is touched */
+    dial?: 'wind' | 'autopilot';
     /** Only the most important instruments, until the button beside the name is pressed */
     compact?: boolean;
     courseUp?: boolean;

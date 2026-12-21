@@ -138,6 +138,17 @@
   "Name of the boat": "Name of the boat",
   "MMSI": "MMSI",
   "Call sign": "Call sign",
+  "Type of the boat": "Type of the boat",
+  "Length of the boat": "Length of the boat",
+  "Beam of the boat": "Beam of the boat",
+  "Draft of the boat": "Draft of the boat",
+  "From the transponder": "From the transponder",
+  "Sailing boat": "Sailing boat",
+  "Motor boat": "Motor boat",
+  "Hull": "Hull",
+  "From length and beam": "From length and beam",
+  "Monohull": "Monohull",
+  "Catamaran": "Catamaran",
   "9 digits": "9 digits",
-  "own_ship_help": "The boat itself is no AIS target: nmea ignores the messages of its own transponder. Empty fields are filled with what the transponder sends. If the boat still appears among the targets, enter its MMSI here."
+  "own_ship_help": "The boat itself is no AIS target: nmea ignores the messages of its own transponder. Empty fields are filled with what the transponder sends. If the boat still appears among the targets, enter its MMSI here. A length, beam or draft of 0 is unknown. Transponders of class B send no draft: enter it here, so that the chart knows how deep the water has to be."
 }

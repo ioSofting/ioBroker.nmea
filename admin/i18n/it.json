@@ -107,6 +107,17 @@
   "Name of the boat": "Nome della barca",
   "MMSI": "MMSI",
   "Call sign": "Nominativo",
+  "Type of the boat": "Tipo di barca",
+  "Length of the boat": "Lunghezza della barca",
+  "Beam of the boat": "Larghezza della barca",
+  "Draft of the boat": "Pescaggio della barca",
+  "From the transponder": "Dal transponder",
+  "Sailing boat": "Barca a vela",
+  "Motor boat": "Barca a motore",
+  "Hull": "Scafo",
+  "From length and beam": "Da lunghezza e larghezza",
+  "Monohull": "Monoscafo",
+  "Catamaran": "Catamarano",
   "9 digits": "9 cifre",
-  "own_ship_help": "La propria barca non è un bersaglio AIS: nmea ignora i messaggi del proprio transponder. I campi vuoti vengono completati con ciò che invia il transponder. Se la barca compare comunque tra i bersagli, inserite qui il suo MMSI."
+  "own_ship_help": "La propria barca non è un bersaglio AIS: nmea ignora i messaggi del proprio transponder. I campi vuoti vengono completati con ciò che invia il transponder. Se la barca compare comunque tra i bersagli, inserite qui il suo MMSI. Lunghezza, larghezza o pescaggio 0 significa sconosciuto. I transponder di classe B non inviano il pescaggio: inseritelo qui, così la carta sa quanto deve essere profonda l'acqua."
 }

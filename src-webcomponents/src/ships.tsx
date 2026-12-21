@@ -94,9 +94,8 @@ const HULL_LENGTH = 28;
  * The size of the symbol and where its middle is, seen from the antenna: the real size as soon as that is larger than
  * the symbol
  */
-function getTransform(kind: ShipKind, details: AisDetails, metersPerPx: number): string {
+function getTransform(kind: ShipKind, details: AisDetails, metersPerPx: number, size: number): string {
     const { length = 0, beam = 0, fromBow, fromStarboard } = details;
-    const size = LARGE.includes(kind) ? 1.5 : 1.25;
     const real = length / metersPerPx / HULL_LENGTH;
     if (!(real > size)) {
         return `scale(${size})`;
@@ -105,6 +104,46 @@ function getTransform(kind: ShipKind, details: AisDetails, metersPerPx: number):
     const x = fromStarboard !== undefined && beam > 0 ? (fromStarboard - beam / 2) / metersPerPx : 0;
     const y = fromBow !== undefined ? (length / 2 - fromBow) / metersPerPx : 0;
     return `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${wide.toFixed(2)} ${real.toFixed(2)})`;
+}
+
+/**
+ * A ship from above
+ *
+ * @param props the properties
+ * @param props.kind what it looks like
+ * @param props.details its size
+ * @param props.direction where it heads on the screen, degrees
+ * @param props.metersPerPx the scale of the chart
+ * @param props.ink the color of what is on the deck
+ * @param props.size the size of the symbol, until the ship is larger on the chart
+ */
+export function ShipHull(props: {
+    kind: ShipKind;
+    details: AisDetails;
+    direction: number;
+    metersPerPx: number;
+    ink: string;
+    size?: number;
+}): JSX.Element {
+    const { kind, details, direction, metersPerPx, ink, size = LARGE.includes(kind) ? 1.5 : 1.25 } = props;
+    const { hull, deck } = SHAPES[kind];
+    return (
+        <g transform={`rotate(${direction.toFixed(1)}) ${getTransform(kind, details, metersPerPx, size)}`}>
+            <path
+                d={hull}
+                vectorEffect="non-scaling-stroke"
+            />
+            {deck ? (
+                <path
+                    d={deck}
+                    fill="none"
+                    stroke={ink}
+                    strokeWidth={1.1}
+                    vectorEffect="non-scaling-stroke"
+                />
+            ) : null}
+        </g>
+    );
 }
 
 /**
@@ -134,7 +173,7 @@ export function ShipSymbol(props: {
         return <path d="M 0 -9 A 9 9 0 1 0 0.01 -9 M -5 0 H 5 M 0 -5 V 5" />;
     }
     const kind = getShipKind(details);
-    const { hull, deck, badge } = SHAPES[kind];
+    const { badge } = SHAPES[kind];
     if (direction === null) {
         return isDot || !badge ? (
             <circle r={isDot ? 5.5 : 7} />
@@ -152,20 +191,12 @@ export function ShipSymbol(props: {
         );
     }
     return (
-        <g transform={`rotate(${direction.toFixed(1)}) ${getTransform(kind, details, metersPerPx)}`}>
-            <path
-                d={hull}
-                vectorEffect="non-scaling-stroke"
-            />
-            {deck ? (
-                <path
-                    d={deck}
-                    fill="none"
-                    stroke={ink}
-                    strokeWidth={1.1}
-                    vectorEffect="non-scaling-stroke"
-                />
-            ) : null}
-        </g>
+        <ShipHull
+            kind={kind}
+            details={details}
+            direction={direction}
+            metersPerPx={metersPerPx}
+            ink={ink}
+        />
     );
 }

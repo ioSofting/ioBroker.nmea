@@ -107,6 +107,17 @@
   "Name of the boat": "Nom du bateau",
   "MMSI": "MMSI",
   "Call sign": "Indicatif d'appel",
+  "Type of the boat": "Type de bateau",
+  "Length of the boat": "Longueur du bateau",
+  "Beam of the boat": "Largeur du bateau",
+  "Draft of the boat": "Tirant d'eau du bateau",
+  "From the transponder": "Du transpondeur",
+  "Sailing boat": "Voilier",
+  "Motor boat": "Bateau à moteur",
+  "Hull": "Coque",
+  "From length and beam": "D'après la longueur et la largeur",
+  "Monohull": "Monocoque",
+  "Catamaran": "Catamaran",
   "9 digits": "9 chiffres",
-  "own_ship_help": "Le bateau lui-même n'est pas une cible AIS : nmea ignore les messages de son propre transpondeur. Les champs vides sont complétés par ce que le transpondeur envoie. Si le bateau apparaît quand même parmi les cibles, saisissez ici son MMSI."
+  "own_ship_help": "Le bateau lui-même n'est pas une cible AIS : nmea ignore les messages de son propre transpondeur. Les champs vides sont complétés par ce que le transpondeur envoie. Si le bateau apparaît quand même parmi les cibles, saisissez ici son MMSI. Une longueur, une largeur ou un tirant d'eau de 0 signifie inconnu. Les transpondeurs de classe B n'envoient pas le tirant d'eau : saisissez-le ici, pour que la carte sache quelle profondeur est nécessaire."
 }

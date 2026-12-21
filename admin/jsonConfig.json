@@ -260,6 +260,83 @@
                     "md": 6,
                     "lg": 4
                 },
+                "boatType": {
+                    "newLine": true,
+                    "label": "Type of the boat",
+                    "type": "select",
+                    "options": [
+                        {
+                            "value": "",
+                            "label": "From the transponder"
+                        },
+                        {
+                            "value": "sail",
+                            "label": "Sailing boat"
+                        },
+                        {
+                            "value": "motor",
+                            "label": "Motor boat"
+                        }
+                    ],
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4
+                },
+                "boatHull": {
+                    "label": "Hull",
+                    "type": "select",
+                    "options": [
+                        {
+                            "value": "",
+                            "label": "From length and beam"
+                        },
+                        {
+                            "value": "mono",
+                            "label": "Monohull"
+                        },
+                        {
+                            "value": "catamaran",
+                            "label": "Catamaran"
+                        }
+                    ],
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4
+                },
+                "boatLength": {
+                    "newLine": true,
+                    "label": "Length of the boat",
+                    "type": "number",
+                    "min": 0,
+                    "max": 100,
+                    "step": 0.1,
+                    "unit": "m",
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 4
+                },
+                "boatBeam": {
+                    "label": "Beam of the boat",
+                    "type": "number",
+                    "min": 0,
+                    "max": 100,
+                    "step": 0.1,
+                    "unit": "m",
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 4
+                },
+                "boatDraft": {
+                    "label": "Draft of the boat",
+                    "type": "number",
+                    "min": 0,
+                    "max": 100,
+                    "step": 0.1,
+                    "unit": "m",
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 4
+                },
                 "_boatHelp": {
                     "newLine": true,
                     "type": "staticText",

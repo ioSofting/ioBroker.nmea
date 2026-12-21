@@ -66,32 +66,26 @@ describe('Chart plotter: navigation', () => {
         assert.equal(nautic.beaufort(70), 12);
     });
 
-    it('draws the arrow of the wind towards the boat, wider and longer in a strong wind', () => {
-        // the points of the path: tip, head right, shaft right, end right, end left, shaft left, head left
-        const read = arrow => arrow.path.match(/-?[\d.]+ -?[\d.]+/g).map(p => p.split(' ').map(Number));
-        const weak = nautic.windArrow(5, 30);
-        const strong = nautic.windArrow(30, 30);
-        assert.deepEqual(read(weak)[0], [0, -30], 'the tip is next to the boat');
-        for (const arrow of [weak, strong]) {
-            assert.ok(read(arrow).every(([, y]) => y <= -30 && y >= -arrow.tail));
+    it('draws the drop of the wind with its tip at the boat, a little larger in a strong wind', () => {
+        const read = drop => drop.path.match(/-?\d+\.\d\d -\d+\.\d\d/g).map(p => p.split(' ').map(Number));
+        const weak = nautic.windDrop(5, 28);
+        const strong = nautic.windDrop(30, 28);
+        for (const drop of [weak, strong]) {
+            const points = read(drop);
+            assert.deepEqual(points[0], [0, -28], 'the tip is next to the boat');
+            assert.deepEqual(points.at(-1), [0, -28], 'the shape is closed');
+            assert.ok(
+                points.every(([x, y]) => Math.abs(x) <= drop.radius + 0.01 && y <= -28),
+                'nothing is nearer to the boat than the tip',
+            );
+            near(drop.center - 28, 2.15 * drop.radius, 1e-9, 'slender');
         }
-        assert.ok(read(strong)[3][0] > read(weak)[3][0], 'wider');
-        assert.ok(strong.tail > weak.tail, 'longer');
+        assert.ok(strong.radius > weak.radius, 'larger');
         // it does not grow without end, and needs no speed
-        assert.deepEqual(nautic.windArrow(90, 30), nautic.windArrow(40, 30));
-        assert.deepEqual(nautic.windArrow(null, 30), nautic.windArrow(0, 30));
-    });
-
-    it('keeps the label off the arrow in every direction', () => {
-        near(nautic.labelDistance(90, 24, 0), 12, 1e-9, 'above');
-        near(nautic.labelDistance(90, 24, 90), 45, 1e-9, 'beside');
-        near(nautic.labelDistance(90, 24, 180), 12, 1e-9, 'below');
-        for (let deg = 0; deg < 360; deg += 5) {
-            const d = nautic.labelDistance(90, 24, deg);
-            const { x, y } = nautic.polar(0, 0, d, deg);
-            // the end of the arrow is on the edge of the label
-            near(Math.max(Math.abs(x) / 45, Math.abs(y) / 12), 1, 1e-9, `${deg}°`);
-        }
+        assert.deepEqual(nautic.windDrop(90, 28), nautic.windDrop(40, 28));
+        assert.deepEqual(nautic.windDrop(null, 28), nautic.windDrop(0, 28));
+        // a number like 19.7 fits in even in a calm
+        assert.ok((3 * 0.56 + 0.28) * 17 < 2 * nautic.windDrop(0, 28).radius - 4);
     });
 
     it('writes coordinates in degrees and minutes', () => {

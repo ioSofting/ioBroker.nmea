@@ -173,7 +173,6 @@
                 "min": 0.5,
                 "max": 30,
                 "step": 0.1,
-                "default": 3,
                 "label": {
                     "en": "Safety depth (m)",
                     "de": "Sicherheitstiefe (m)",
@@ -188,17 +187,17 @@
                     "zh-cn": "安全水深（米）"
                 },
                 "help": {
-                    "en": "Draft of the boat with a reserve. Shallower water is dark on the chart, and the measured depth turns red below it.",
-                    "de": "Tiefgang des Boots mit Reserve. Flacheres Wasser ist auf der Karte dunkel, und die gemessene Tiefe wird darunter rot.",
-                    "ru": "Осадка судна с запасом. Более мелкая вода на карте тёмная, а измеренная глубина ниже неё становится красной.",
-                    "pt": "Calado do barco com reserva. Águas menos profundas são escuras na carta, e a profundidade medida abaixo dela fica vermelha.",
-                    "nl": "Diepgang van de boot met reserve. Ondieper water is donker op de kaart, en de gemeten diepte wordt daaronder rood.",
-                    "fr": "Tirant d'eau du bateau avec réserve. L'eau moins profonde est foncée sur la carte, et la profondeur mesurée devient rouge en dessous.",
-                    "it": "Pescaggio della barca con riserva. L'acqua meno profonda è scura sulla carta e la profondità misurata diventa rossa al di sotto.",
-                    "es": "Calado del barco con reserva. El agua menos profunda es oscura en la carta, y la profundidad medida se pone roja por debajo.",
-                    "pl": "Zanurzenie łodzi z zapasem. Płytsza woda jest na mapie ciemna, a zmierzona głębokość poniżej niej staje się czerwona.",
-                    "uk": "Осадка судна із запасом. Мілкіша вода на карті темна, а виміряна глибина нижче неї стає червоною.",
-                    "zh-cn": "船舶吃水加富余量。更浅的水域在海图上颜色较深，实测水深低于该值时变为红色。"
+                    "en": "Shallower water is dark on the chart, and the measured depth turns red below it. Empty: the draft of the boat from the settings of the instance plus 1 m, or 3 m if it is unknown.",
+                    "de": "Flacheres Wasser ist auf der Karte dunkel, und die gemessene Tiefe wird darunter rot. Leer: der Tiefgang des Boots aus den Einstellungen der Instanz plus 1 m, oder 3 m, wenn er unbekannt ist.",
+                    "ru": "Более мелкая вода на карте тёмная, а измеренная глубина ниже неё становится красной. Пусто: осадка судна из настроек экземпляра плюс 1 м или 3 м, если она неизвестна.",
+                    "pt": "Águas menos profundas são escuras na carta, e a profundidade medida abaixo dela fica vermelha. Vazio: o calado do barco das definições da instância mais 1 m, ou 3 m se for desconhecido.",
+                    "nl": "Ondieper water is donker op de kaart, en de gemeten diepte wordt daaronder rood. Leeg: de diepgang van de boot uit de instellingen van de instantie plus 1 m, of 3 m als die onbekend is.",
+                    "fr": "L'eau moins profonde est foncée sur la carte, et la profondeur mesurée devient rouge en dessous. Vide : le tirant d'eau du bateau dans les paramètres de l'instance plus 1 m, ou 3 m s'il est inconnu.",
+                    "it": "L'acqua meno profonda è scura sulla carta e la profondità misurata diventa rossa al di sotto. Vuoto: il pescaggio della barca dalle impostazioni dell'istanza più 1 m, oppure 3 m se è sconosciuto.",
+                    "es": "El agua menos profunda es oscura en la carta, y la profundidad medida se pone roja por debajo. Vacío: el calado del barco de los ajustes de la instancia más 1 m, o 3 m si es desconocido.",
+                    "pl": "Płytsza woda jest na mapie ciemna, a zmierzona głębokość poniżej niej staje się czerwona. Puste: zanurzenie łodzi z ustawień instancji plus 1 m albo 3 m, jeśli jest nieznane.",
+                    "uk": "Мілкіша вода на карті темна, а виміряна глибина нижче неї стає червоною. Порожньо: осадка судна з налаштувань екземпляра плюс 1 м або 3 м, якщо вона невідома.",
+                    "zh-cn": "更浅的水域在海图上颜色较深，实测水深低于该值时变为红色。留空：实例设置中的船舶吃水加 1 米；吃水未知时为 3 米。"
                 }
             },
             "showDepths": {
@@ -443,30 +442,30 @@
                 "type": "checkbox",
                 "default": true,
                 "label": {
-                    "en": "Show the wind arrow",
-                    "de": "Windpfeil anzeigen",
-                    "ru": "Показывать стрелку ветра",
-                    "pt": "Mostrar a seta do vento",
-                    "nl": "Windpijl tonen",
-                    "fr": "Afficher la flèche du vent",
-                    "it": "Mostra la freccia del vento",
-                    "es": "Mostrar la flecha del viento",
-                    "pl": "Pokaż strzałkę wiatru",
-                    "uk": "Показувати стрілку вітру",
-                    "zh-cn": "显示风向箭头"
+                    "en": "Show the wind at the boat",
+                    "de": "Wind am Boot anzeigen",
+                    "ru": "Показывать ветер у судна",
+                    "pt": "Mostrar o vento junto ao barco",
+                    "nl": "Wind bij de boot tonen",
+                    "fr": "Afficher le vent au bateau",
+                    "it": "Mostra il vento alla barca",
+                    "es": "Mostrar el viento junto al barco",
+                    "pl": "Pokaż wiatr przy łodzi",
+                    "uk": "Показувати вітер біля судна",
+                    "zh-cn": "显示船边的风"
                 },
                 "help": {
-                    "en": "The true wind at the boat: the arrow points where it blows to and is the wider, the stronger it is; beside it the TWS.",
-                    "de": "Der wahre Wind am Boot: Der Pfeil zeigt, wohin er weht, und ist umso breiter, je stärker er ist; daneben steht die TWS.",
-                    "ru": "Истинный ветер у судна: стрелка показывает, куда он дует, и тем шире, чем он сильнее; рядом указана TWS.",
-                    "pt": "O vento real junto ao barco: a seta aponta para onde sopra e é tanto mais larga quanto mais forte for; ao lado está a TWS.",
-                    "nl": "De ware wind bij de boot: de pijl wijst waar hij heen waait en is breder naarmate hij sterker is; ernaast staat de TWS.",
-                    "fr": "Le vent réel au bateau : la flèche montre où il souffle et est d'autant plus large qu'il est fort ; à côté figure la TWS.",
-                    "it": "Il vento reale alla barca: la freccia indica dove soffia ed è tanto più larga quanto più è forte; accanto c’è la TWS.",
-                    "es": "El viento real junto al barco: la flecha señala hacia dónde sopla y es más ancha cuanto más fuerte es; al lado está la TWS.",
-                    "pl": "Wiatr rzeczywisty przy łodzi: strzałka wskazuje, dokąd wieje, i jest tym szersza, im jest silniejszy; obok podano TWS.",
-                    "uk": "Істинний вітер біля судна: стрілка показує, куди він дме, і тим ширша, чим він сильніший; поруч указано TWS.",
-                    "zh-cn": "船边的真风：箭头指向风吹去的方向，风越大箭头越宽；旁边显示 TWS。"
+                    "en": "The true wind: the drop lies on the side the wind comes from, its tip points where it blows to. In it stands the TWS in knots.",
+                    "de": "Der wahre Wind: Der Tropfen liegt auf der Seite, von der der Wind kommt, seine Spitze zeigt, wohin er weht. Darin steht die TWS in Knoten.",
+                    "ru": "Истинный ветер: капля находится с той стороны, откуда он дует, её остриё показывает, куда он дует. В ней указана TWS в узлах.",
+                    "pt": "O vento real: a gota fica do lado de onde vem o vento e a ponta indica para onde sopra. Dentro está a TWS em nós.",
+                    "nl": "De ware wind: de druppel ligt aan de kant waar de wind vandaan komt, de punt wijst waar hij heen waait. Erin staat de TWS in knopen.",
+                    "fr": "Le vent réel : la goutte se trouve du côté d’où vient le vent, sa pointe montre où il souffle. Elle contient la TWS en nœuds.",
+                    "it": "Il vento reale: la goccia sta dal lato da cui viene il vento, la punta indica dove soffia. Al suo interno c’è la TWS in nodi.",
+                    "es": "El viento real: la gota está en el lado del que viene el viento y su punta señala hacia dónde sopla. Dentro está la TWS en nudos.",
+                    "pl": "Wiatr rzeczywisty: kropla leży po stronie, z której wieje, a jej czubek wskazuje, dokąd wieje. W środku podano TWS w węzłach.",
+                    "uk": "Істинний вітер: крапля розташована з того боку, звідки він дме, її вістря показує, куди він дме. У ній указано TWS у вузлах.",
+                    "zh-cn": "真风：水滴位于风吹来的一侧，尖端指向风吹去的方向，里面是以节为单位的 TWS。"
                 }
             },
             "showRings": {
@@ -514,6 +513,71 @@
                     "pl": "Głębokość, prędkość, kurs, wiatr i punkt trasy obok mapy",
                     "uk": "Глибина, швидкість, курс, вітер і шляхова точка поруч із картою",
                     "zh-cn": "在海图旁显示水深、航速、航向、风和航点"
+                }
+            },
+            "dial": {
+                "type": "select",
+                "default": "wind",
+                "hidden": "data.showInstruments === false",
+                "options": [
+                    {
+                        "value": "wind",
+                        "label": {
+                            "en": "Wind",
+                            "de": "Wind",
+                            "ru": "Ветер",
+                            "pt": "Vento",
+                            "nl": "Wind",
+                            "fr": "Vent",
+                            "it": "Vento",
+                            "es": "Viento",
+                            "pl": "Wiatr",
+                            "uk": "Вітер",
+                            "zh-cn": "风"
+                        }
+                    },
+                    {
+                        "value": "autopilot",
+                        "label": {
+                            "en": "Autopilot",
+                            "de": "Autopilot",
+                            "ru": "Автопилот",
+                            "pt": "Piloto automático",
+                            "nl": "Stuurautomaat",
+                            "fr": "Pilote automatique",
+                            "it": "Autopilota",
+                            "es": "Piloto automático",
+                            "pl": "Autopilot",
+                            "uk": "Автопілот",
+                            "zh-cn": "自动驾驶仪"
+                        }
+                    }
+                ],
+                "label": {
+                    "en": "Dial",
+                    "de": "Rundinstrument",
+                    "ru": "Круглый прибор",
+                    "pt": "Mostrador",
+                    "nl": "Rond instrument",
+                    "fr": "Cadran",
+                    "it": "Quadrante",
+                    "es": "Esfera",
+                    "pl": "Tarcza",
+                    "uk": "Круглий прилад",
+                    "zh-cn": "圆形仪表"
+                },
+                "help": {
+                    "en": "What the dial shows first. A touch on it switches between wind and autopilot.",
+                    "de": "Was das Rundinstrument zuerst zeigt. Ein Tippen darauf wechselt zwischen Wind und Autopilot.",
+                    "ru": "Что круглый прибор показывает сначала. Касание переключает между ветром и автопилотом.",
+                    "pt": "O que o mostrador apresenta primeiro. Um toque nele alterna entre vento e piloto automático.",
+                    "nl": "Wat het ronde instrument eerst toont. Een tik erop wisselt tussen wind en stuurautomaat.",
+                    "fr": "Ce que le cadran affiche d'abord. Un toucher dessus bascule entre vent et pilote automatique.",
+                    "it": "Che cosa mostra per primo il quadrante. Un tocco passa dal vento al pilota automatico e viceversa.",
+                    "es": "Lo que la esfera muestra primero. Un toque alterna entre viento y piloto automático.",
+                    "pl": "Co tarcza pokazuje najpierw. Dotknięcie przełącza między wiatrem a autopilotem.",
+                    "uk": "Що круглий прилад показує спочатку. Дотик перемикає між вітром і автопілотом.",
+                    "zh-cn": "圆形仪表最先显示的内容。触摸可在风和自动驾驶仪之间切换。"
                 }
             },
             "compact": {

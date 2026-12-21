@@ -123,6 +123,16 @@ export interface NmeaConfig extends ioBroker.AdapterConfig {
     ownMmsi?: string;
     /** Call sign of the boat; empty: from the own AIS transponder */
     ownCallSign?: string;
+    /** Empty: what the transponder says */
+    boatType?: '' | 'sail' | 'motor';
+    /** Empty: from the length and the beam */
+    boatHull?: '' | 'mono' | 'catamaran';
+    /** m; 0: what the transponder says */
+    boatLength?: number;
+    /** m; 0: what the transponder says */
+    boatBeam?: number;
+    /** m; 0: what the transponder says, if it is one of class A */
+    boatDraft?: number;
 
     /** Replace the values that the bus does not deliver (failed sensor, no connection to the gateway) */
     substituteEnabled?: boolean;

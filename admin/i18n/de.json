@@ -107,6 +107,17 @@
   "Name of the boat": "Name des Boots",
   "MMSI": "MMSI",
   "Call sign": "Rufzeichen",
+  "Type of the boat": "Art des Boots",
+  "Length of the boat": "Länge des Boots",
+  "Beam of the boat": "Breite des Boots",
+  "Draft of the boat": "Tiefgang des Boots",
+  "From the transponder": "Vom Transponder",
+  "Sailing boat": "Segelboot",
+  "Motor boat": "Motorboot",
+  "Hull": "Rumpf",
+  "From length and beam": "Aus Länge und Breite",
+  "Monohull": "Ein Rumpf",
+  "Catamaran": "Katamaran",
   "9 digits": "9 Ziffern",
-  "own_ship_help": "Das eigene Boot ist kein AIS-Ziel: nmea ignoriert die Meldungen des eigenen Transponders. Leere Felder ergänzt nmea mit dem, was der Transponder sendet. Erscheint das Boot trotzdem unter den Zielen, tragen Sie hier seine MMSI ein."
+  "own_ship_help": "Das eigene Boot ist kein AIS-Ziel: nmea ignoriert die Meldungen des eigenen Transponders. Leere Felder ergänzt nmea mit dem, was der Transponder sendet. Erscheint das Boot trotzdem unter den Zielen, tragen Sie hier seine MMSI ein. Länge, Breite oder Tiefgang 0 heißt unbekannt. Transponder der Klasse B senden keinen Tiefgang: Tragen Sie ihn hier ein, damit die Karte weiß, wie tief das Wasser sein muss."
 }

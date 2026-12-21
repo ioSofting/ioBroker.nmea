@@ -107,6 +107,17 @@
   "Name of the boat": "Nazwa łodzi",
   "MMSI": "MMSI",
   "Call sign": "Znak wywoławczy",
+  "Type of the boat": "Typ łodzi",
+  "Length of the boat": "Długość łodzi",
+  "Beam of the boat": "Szerokość łodzi",
+  "Draft of the boat": "Zanurzenie łodzi",
+  "From the transponder": "Z transpondera",
+  "Sailing boat": "Jacht żaglowy",
+  "Motor boat": "Łódź motorowa",
+  "Hull": "Kadłub",
+  "From length and beam": "Z długości i szerokości",
+  "Monohull": "Jednokadłubowa",
+  "Catamaran": "Katamaran",
   "9 digits": "9 cyfr",
-  "own_ship_help": "Własna łódź nie jest celem AIS: nmea ignoruje komunikaty własnego transpondera. Puste pola są uzupełniane danymi z transpondera. Jeśli łódź mimo to pojawia się wśród celów, wpisz tutaj jej MMSI."
+  "own_ship_help": "Własna łódź nie jest celem AIS: nmea ignoruje komunikaty własnego transpondera. Puste pola są uzupełniane danymi z transpondera. Jeśli łódź mimo to pojawia się wśród celów, wpisz tutaj jej MMSI. Długość, szerokość lub zanurzenie 0 oznacza nieznane. Transpondery klasy B nie wysyłają zanurzenia: wpisz je tutaj, aby mapa wiedziała, jak głęboka musi być woda."
 }

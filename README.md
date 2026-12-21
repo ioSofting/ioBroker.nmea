@@ -124,7 +124,7 @@ the chart plotter exists only as a web component:
 | `iob-nmea-autopilot` | Autopilot mode, locked heading, rudder and the buttons to steer (large changes ask for confirmation) | instance, AWA, rudder bar |
 | `iob-nmea-ais-radar` | AIS targets around the own boat on a sea chart, with trails and COG vectors | instance, range, hide after, vectors, course up, own MMSI |
 | `iob-nmea-anchor-position` | Anchor, boat, swing circle, track and anchor alarm on a map; the dialog sets the anchor and the alarm | instance, anchor/boat position states, chain length, depth at drop, map style |
-| `iob-nmea-chart-plotter` | Sea chart with depths, sea marks, route, track and AIS targets, and beside it depth, speed, course, wind and the way to the waypoint | instance, range, map or own chart, safety depth, layers, CPA/TCPA, vectors, own MMSI, track, course up, night colors |
+| `iob-nmea-chart-plotter` | Sea chart with depths, sea marks, route, track and AIS targets, and beside it depth, speed, course, wind or autopilot, rudder and the way to the waypoint | instance, range, map or own chart, safety depth, layers, CPA/TCPA, vectors, track, wind or autopilot, course up, night colors |
 | `iob-nmea-instrument` | Up to four values as on a marine instrument, one at a time | per value: state, name, unit, digits, color, plus sign, change flash |
 | `iob-nmea-compass` | Compass with course over ground, true wind direction and rudder (the "Navigation" window of the vis-2 widget "Complex") | instance, rudder |
 | `iob-nmea-rudder` | Rudder angle indicator that zooms in on small angles (the "Rudder" window of the vis-2 widget "Complex") | instance, full range, zoom threshold, hysteresis |
@@ -135,7 +135,8 @@ the chart plotter exists only as a web component:
 
 - **Chart**: OpenStreetMap or satellite, the depths as colored areas ([EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/bathymetry),
   only the seas of Europe, grid of about 115 m) and the sea marks of [OpenSeaMap](https://www.openseamap.org). The darkest
-  blue is shallower than the *safety depth*, the next colors end at 2, 4 and 8 times of it.
+  blue is shallower than the *safety depth*, the next colors end at 2, 4 and 8 times of it. Without a safety depth in the
+  settings of the component it is the draft of the boat plus 1 m, or 3 m if the draft is unknown.
 - **Own chart**: the URL of tiles (`{z}`, `{x}`, `{y}`, or `{-y}` for TMS) or of a WMS (`{bbox}`, EPSG:3857) replaces the map, e.g.
   a tile server on board, which works without internet, or an official chart like the one of Norway:
   `https://cache.kartverket.no/v1/wmts/1.0.0/sjokartraster/default/webmercator/{z}/{y}/{x}.png`
@@ -144,10 +145,17 @@ the chart plotter exists only as a web component:
 - **Route**: the active route and waypoint that the plotter or the navigation software sends on the bus (PGN 129284 and 129285).
 - **Track**: the way since the page was opened, and before that from the default history instance if it logs
   `gnssPositionData.latitude` and `gnssPositionData.longitude`.
-- **Wind**: the yellow arrow at the boat shows the true wind: it points where the wind blows to and is the wider, the stronger it is.
-  At its end stands the speed (TWS).
+- **Wind**: the yellow drop at the boat shows the true wind: it lies on the side the wind comes from, and its tip points where it
+  blows to. In it stands the speed (TWS) in knots.
+- **Instruments**: the dial beside the chart is the one of the wind instrument. A touch on it, or on the names above it, changes to
+  the dial of the autopilot and back. It only shows what the autopilot does, it does not steer. Below both the rudder. A colored
+  dot beside "Autopilot" tells that it steers.
+- **Own boat**: a sailing boat, a motor boat or a catamaran, as soon as the adapter knows it (see below), and in its real size where
+  the chart is large enough.
 - **Tap** a ship for its data with CPA and TCPA, or the water for position, bearing, distance and depth on the chart. The compass
   switches between north up and course up; two fingers or the mouse wheel change the range.
+- **Copy a position**: a tap on the position below the instruments, or on the one of a tapped place, copies it to the clipboard,
+  e.g. `54°18.000' N 010°06.000' E`.
 - Values that the bus no longer sends are shown as `—` after 90 seconds (with the default settings of the instance), all of them
   at once if the connection is lost.
 
@@ -168,6 +176,17 @@ nevertheless, enter its MMSI in the settings.
 The name, the MMSI and the call sign of the boat are in `info.boatName`, `info.mmsi` and `info.callSign`: from the
 settings or, if a field is empty there, from the transponder. The chart plotter shows the name above its instruments, and
 Signal K gives them to other programs.
+
+What the boat is comes from there as well:
+
+| State | Content |
+|-------|---------|
+| `info.boatType` | `sail` or `motor` |
+| `info.catamaran` | `true` for two hulls, of a sailing or a motor boat. If the settings do not say it: AIS knows no catamarans, but a yacht that is almost half as wide as long is one |
+| `info.length`, `info.beam` | m |
+| `info.draft` | m. Only transponders of class A send it, so it usually has to be entered in the settings |
+
+A value that is not known is `null`.
 
 ## Substitute values
 If a sensor fails on the way, or the gateway is not reachable at all, nmea can go on with values from elsewhere: the wind
@@ -232,7 +251,8 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 - (@ioSofting) The wind is calculated also without a compass, and at a wind speed of 0
 - (@ioSofting) nmea reports wrong settings and failed sensors to the page "Health" of admin
 - (@ioSofting) The name, the MMSI and the call sign of the boat can be entered in the settings. The own boat is no AIS target anymore, its objects are deleted
-- (@ioSofting) New web component `iob-nmea-chart-plotter`: a sea chart with depths, sea marks, route, track, an arrow of the true wind at the boat and AIS targets with collision warning (CPA/TCPA) that look like sailing boats, motor boats, catamarans, ferries, freighters and so on, and beside it depth, speed, course, wind and the way to the waypoint
+- (@ioSofting) nmea knows what the boat is: sailing or motor boat, catamaran, length, beam and draft (`info.*`), from the own AIS transponder or from the settings
+- (@ioSofting) New web component `iob-nmea-chart-plotter`: a sea chart with depths, sea marks, route, track, the true wind at the boat and AIS targets with collision warning (CPA/TCPA) that look like sailing boats, motor boats, catamarans, ferries, freighters and so on, and beside it depth, speed, course, the dial of the wind or of the autopilot, the rudder and the way to the waypoint
 
 ### 3.4.2 (2026-12-17)
 - (@GermanBluefox) Commands to the media player, the autopilot and the anchor alarm are confirmed with ack
