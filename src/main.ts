@@ -185,6 +185,9 @@ export class NmeaAdapter extends Adapter {
     /** When the failure of a value was logged, ms: a loose contact must not fill the log */
     private substituteLogged: Record<string, number> = {};
 
+    /** The failures in the log whose end is not logged yet */
+    private readonly substituteOpen = new Set<string>();
+
     private windSpeeds: { tws: number; ts: number }[] | null = null;
 
     private windDirs: { twd: number; ts: number }[] | null = null;
@@ -793,19 +796,29 @@ export class NmeaAdapter extends Adapter {
 
         const now = Date.now();
         // a failure after the start is news, also if the value was missing during the start
-        const getKey = ({ type, seen }: Substitution): string => `${type} ${seen}`;
-        const isNew = started.some(item => now - (this.substituteLogged[getKey(item)] ?? 0) >= 600_000);
+        const getKey = ({ type, seen, source }: Substitution): string => `${type} ${seen} ${!!source}`;
+        // an echo sounder in the harbor loses the bottom all the time: without a substitute once is enough
+        const isNew = started.some(item => {
+            const last = this.substituteLogged[getKey(item)];
+            return last === undefined || (!!item.source && now - last >= 600_000);
+        });
         if (started.length) {
             const list = started.map(({ type, source }) => `${type}: ${source ? `using ${source}` : 'no substitute'}`);
             const isWarning = started.some(({ source, seen }) => source && seen);
             const text = `Values that the bus does not deliver: ${list.join(', ')}`;
             this.log[isNew ? (isWarning ? 'warn' : 'info') : 'debug'](text);
             if (isNew) {
-                started.forEach(item => (this.substituteLogged[getKey(item)] = now));
+                started.forEach(item => {
+                    this.substituteLogged[getKey(item)] = now;
+                    this.substituteOpen.add(item.type);
+                });
             }
         }
         if (ended.length) {
-            this.log.info(`The bus delivers again: ${ended.map(({ type }) => type).join(', ')}`);
+            const isLogged = ended.filter(({ type }) => this.substituteOpen.delete(type)).length > 0;
+            this.log[isLogged ? 'info' : 'debug'](
+                `The bus delivers again: ${ended.map(({ type }) => type).join(', ')}`,
+            );
         }
     }
 
