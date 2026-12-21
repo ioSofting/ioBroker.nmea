@@ -135,7 +135,8 @@
     "compact": true,
     "messagebox": true,
     "supportedMessages": {
-      "stateUsages": true
+      "stateUsages": true,
+      "health": true
     },
     "readme": "https://github.com/ioSofting/ioBroker.nmea/blob/main/README.md",
     "loglevel": "info",
@@ -519,7 +520,13 @@
     "signalKBidirectional": true,
     "auxPosition": "",
     "chainLength": "",
-    "notificationInstance": ""
+    "notificationInstance": "",
+    "boatName": "",
+    "ownMmsi": "",
+    "ownCallSign": "",
+    "substituteEnabled": false,
+    "substituteTimeout": 10,
+    "substitute": []
   },
   "objects": [],
   "instanceObjects": [
@@ -565,6 +572,78 @@
         "read": true,
         "write": false,
         "def": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.boatName",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Name of the boat",
+          "de": "Name des Boots",
+          "ru": "Название судна",
+          "pt": "Nome do barco",
+          "nl": "Naam van de boot",
+          "fr": "Nom du bateau",
+          "it": "Nome della barca",
+          "es": "Nombre del barco",
+          "pl": "Nazwa łodzi",
+          "uk": "Назва судна",
+          "zh-cn": "船名"
+        },
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.mmsi",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "MMSI of the boat",
+          "de": "MMSI des Boots",
+          "ru": "MMSI судна",
+          "pt": "MMSI do barco",
+          "nl": "MMSI van de boot",
+          "fr": "MMSI du bateau",
+          "it": "MMSI della barca",
+          "es": "MMSI del barco",
+          "pl": "MMSI łodzi",
+          "uk": "MMSI судна",
+          "zh-cn": "本船 MMSI"
+        },
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.callSign",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Call sign of the boat",
+          "de": "Rufzeichen des Boots",
+          "ru": "Позывной судна",
+          "pt": "Indicativo de chamada do barco",
+          "nl": "Roepnaam van de boot",
+          "fr": "Indicatif d'appel du bateau",
+          "it": "Nominativo della barca",
+          "es": "Indicativo de llamada del barco",
+          "pl": "Znak wywoławczy łodzi",
+          "uk": "Позивний судна",
+          "zh-cn": "本船呼号"
+        },
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false
       },
       "native": {}
     },

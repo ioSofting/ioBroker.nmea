@@ -229,6 +229,9 @@ class NmeaCompassElement extends NmeaElement<CompassSettings> {
                         fontWeight={700}
                         textAnchor="middle"
                     >
+                        {this.isSubstitute(`${instance}.cogSogRapidUpdate.cogTrue`) ? (
+                            <tspan fontSize={70}>≈</tspan>
+                        ) : null}
                         {`${pad3(cog)}°`}
                     </text>
                     <text

@@ -4,5 +4,8 @@
   "Anchor dropped at %s, %s. Depth: %s m.": "Anker neergelaten op %s, %s. Diepte: %s m.",
   "Anchor likely reached bottom at %s, %s. Chain: %s m, Depth: %s m.": "Anker bereikte waarschijnlijk de bodem op %s, %s. Ketting: %s m, Diepte: %s m.",
   "Anchor recovered / inactive.": "Anker teruggevonden / inactief.",
-  "pressureAlarm": "De druk daalt met %s mbar in %s"
+  "pressureAlarm": "De druk daalt met %s mbar in %s",
+  "Substitute values": "Vervangende waarden",
+  "Substitute values are used": "Vervangende waarden worden gebruikt",
+  "Values that the bus does not deliver": "Waarden die de bus niet levert"
 }

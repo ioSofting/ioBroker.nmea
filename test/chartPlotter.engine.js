@@ -323,3 +323,114 @@ describe('Chart plotter: chart layers', () => {
         assert.match(charts.getCustomSource('https://example.com/wms?bbox={bbox}').url(0, 0, 0), /bbox=-20037508\.34,/);
     });
 });
+
+describe('Chart plotter: kinds of ships', () => {
+    it('knows the kind by the type and catamarans by their size', async () => {
+        const { getShipKind } = await import(`${SRC}/ais.ts`);
+        const kind = (type, length, beam) => getShipKind({ type, length, beam });
+        assert.equal(kind('Sailing', 14, 4), 'sail');
+        assert.equal(kind('Sailing', 14, 8), 'sailCat');
+        assert.equal(kind('Sailing', 5, 2.5), 'sail', 'a dinghy');
+        assert.equal(kind('Sailing'), 'sail');
+        assert.equal(kind('Pleasure', 12, 4), 'motor');
+        assert.equal(kind('Pleasure', 12, 8), 'motorCat');
+        assert.equal(kind('Passenger ship (hazard cat X)', 24, 12), 'ferry');
+        assert.equal(kind('High speed craft', 40, 11), 'fast');
+        assert.equal(kind('Cargo ship', 180, 28), 'cargo');
+        assert.equal(kind('Tanker (no additional information)'), 'tanker');
+        assert.equal(kind('Fishing', 12, 5), 'fishing');
+        for (const type of ['Tug', 'Towing exceeds 200m or wider than 25m', 'Pilot vessel', 'SAR', 'Law enforcement']) {
+            assert.equal(kind(type), 'work', type);
+        }
+        for (const type of [undefined, '', 'Other', 'Unavailable', 'Spare']) {
+            assert.equal(kind(type, 14, 8), 'other', type);
+        }
+    });
+});
+
+describe('Chart plotter: names on the chart', () => {
+    const VIEW = { w: 800, h: 500 };
+    let nautic;
+    before(async () => {
+        nautic = await import(`${SRC}/nautic.ts`);
+    });
+
+    /** The rectangle a name covers */
+    const box = (label, place) => {
+        const { x, y, anchor } = nautic.LABEL_PLACES[place];
+        const left = anchor === 'start' ? 0 : anchor === 'end' ? label.width : label.width / 2;
+        return { x: label.x + x - left, y: label.y + y, w: label.width, h: nautic.LABEL_HEIGHT };
+    };
+    const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+    it('lets a single name stand right below its ship', () => {
+        assert.deepEqual(nautic.placeLabels([{ x: 100, y: 100, width: 80 }], [], VIEW), [0]);
+        assert.deepEqual(nautic.placeLabels([], [], VIEW), []);
+    });
+
+    it('moves a name to the other side at the edge of the chart', () => {
+        const [right, corner] = nautic.placeLabels(
+            [
+                { x: 780, y: 100, width: 80 },
+                { x: 790, y: 495, width: 80 },
+            ],
+            [],
+            VIEW,
+        );
+        assert.equal(nautic.LABEL_PLACES[right].anchor, 'end');
+        assert.equal(corner, 3); // above on the left
+    });
+
+    it('covers neither another name nor a ship in a full harbor', () => {
+        // berths next to each other, 24 px apart
+        const labels = [];
+        for (let row = 0; row < 6; row++) {
+            for (let col = 0; col < 20; col++) {
+                labels.push({ x: 100 + col * 24, y: 80 + row * 60, width: 90 });
+            }
+        }
+        const symbols = labels.map(({ x, y }) => ({ x: x - 9, y: y - 9, w: 18, h: 18 }));
+        const places = nautic.placeLabels(labels, symbols, VIEW);
+        const boxes = labels.map((label, i) => places[i] !== null && box(label, places[i])).filter(Boolean);
+        assert.ok(boxes.length >= 15 && boxes.length < labels.length, `${boxes.length} names`);
+        assert.notEqual(places[0], null, 'the most important one has its name');
+        for (let i = 0; i < boxes.length; i++) {
+            assert.ok(!symbols.some(symbol => overlap(boxes[i], symbol)));
+            for (let j = i + 1; j < boxes.length; j++) {
+                assert.ok(!overlap(boxes[i], boxes[j]));
+            }
+        }
+        // no more than wanted
+        assert.equal(nautic.placeLabels(labels, symbols, VIEW, 5).filter(place => place !== null).length, 5);
+    });
+
+    it('always shows the name of a ship that comes too close', () => {
+        const everywhere = [{ x: 0, y: 0, w: 800, h: 500 }];
+        const label = { x: 400, y: 250, width: 90 };
+        assert.deepEqual(nautic.placeLabels([label], everywhere, VIEW), [null]);
+        assert.deepEqual(nautic.placeLabels([{ ...label, always: true }], everywhere, VIEW, 0), [0]);
+        // two of them side by side: over a symbol, but not over each other
+        const pair = [
+            { ...label, always: true },
+            { ...label, x: 410, always: true },
+        ];
+        const places = nautic.placeLabels(pair, everywhere, VIEW);
+        assert.ok(!overlap(box(pair[0], places[0]), box(pair[1], places[1])));
+    });
+
+    it('leaves a name where it was as long as it fits', () => {
+        const label = { x: 400, y: 250, width: 90, place: 3 };
+        assert.deepEqual(nautic.placeLabels([label], [], VIEW), [3]);
+        const symbol = box(label, 3);
+        assert.deepEqual(nautic.placeLabels([label], [symbol], VIEW), [0]);
+        assert.deepEqual(nautic.placeLabels([{ ...label, place: 99 }], [], VIEW), [0]);
+    });
+
+    it('estimates the width of a name', () => {
+        assert.equal(nautic.textWidth('', 12), 0);
+        assert.ok(nautic.textWidth('WWW', 12) > nautic.textWidth('ill', 12));
+        const width = nautic.textWidth('NORDIC STAR 12', 12);
+        assert.ok(width > 95 && width < 125, String(width));
+        assert.equal(nautic.textWidth('海', 12), 12);
+    });
+});

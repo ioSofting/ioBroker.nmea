@@ -4,5 +4,8 @@
   "Anchor dropped at %s, %s. Depth: %s m.": "锚于 %s, %s 时下落。深度：%s 米。",
   "Anchor likely reached bottom at %s, %s. Chain: %s m, Depth: %s m.": "锚可能在 %s、%s 时触底。链长：%s 米，深度：%s 米。",
   "Anchor recovered / inactive.": "锚点已恢复/已失效。",
-  "pressureAlarm": "压力在 %s 秒内下降了 %s 毫巴。"
+  "pressureAlarm": "压力在 %s 秒内下降了 %s 毫巴。",
+  "Substitute values": "替代值",
+  "Substitute values are used": "正在使用替代值",
+  "Values that the bus does not deliver": "总线未提供的值"
 }

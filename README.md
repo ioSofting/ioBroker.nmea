@@ -160,6 +160,66 @@ simulation (read; not active while the simulation is off), the auxiliary positio
 change is checked against the alarm radius) and the chain length of the anchor tracker (read, its change records the
 drop and the bottom position; set to 0 when the boat moves with the chain out).
 
+## The own boat in AIS
+The own AIS transponder is on the bus as well and reports the boat like any other ship. nmea recognizes it and ignores its
+messages: the boat is no AIS target, neither in the objects nor on the chart, the radar or in Signal K. If it appears
+nevertheless, enter its MMSI in the settings.
+
+The name, the MMSI and the call sign of the boat are in `info.boatName`, `info.mmsi` and `info.callSign`: from the
+settings or, if a field is empty there, from the transponder. The chart plotter shows the name above its instruments, and
+Signal K gives them to other programs.
+
+## Substitute values
+If a sensor fails on the way, or the gateway is not reachable at all, nmea can go on with values from elsewhere: the wind
+of a weather service, the position, course and speed of a second GPS, and so on. Switch it on in the settings on the tab
+"Substitute values" and enter where the values come from. If a value has several sources, the first one with a current
+value is used.
+
+| Value | State | Without a source of its own |
+|-------|-------|-----------------------------|
+| True wind speed | `windData.windSpeedTrue` | none |
+| True wind direction | `windData.windDirectionTrue` | none |
+| Heading (true) | `vesselHeading.headingTrue` | compass of the autopilot, else the course over ground from 1.5 kn on |
+| Course over ground | `cogSogRapidUpdate.cogTrue` | heading, from 1.5 kn through the water on |
+| Speed over ground | `cogSogRapidUpdate.sog` | speed through water |
+| Speed through water | `speed.speedWaterReferenced` | speed over ground |
+| Water depth | `waterDepth.waterDepthTrue` | none |
+| Position | `gnssPositionData.*` | auxiliary position of the anchor alarm |
+
+The angle to the wind and the apparent wind are calculated from the true wind, the heading and the speed of the boat.
+The values without a source of their own are replaced only on a boat that had the sensor before.
+
+- A value is replaced if the bus did not deliver it for 10 seconds (adjustable), and the measured one is used again as
+  soon as it is back.
+- The substitutes are written into the same states as the measured values, with the quality `0x40` (substitute value of an
+  instance). So every visualization shows them. The web components for the chart plotter, the wind, the compass and a
+  single value mark them with `≈`.
+- A value of a source is used for 5 minutes, that of the wind for 2 hours, because a weather service updates it rarely. It
+  can be set for every source. The unit of a speed comes from the state or from the settings (kn, m/s, km/h, mph, bft).
+- If there is no substitute, the state becomes `null` with the quality `0x82` (sensor not connected). Only the last known
+  position stays.
+- `substitute.active` tells if a substitute is used, and `substitute.values` lists all missing values with their source
+  and since when they are missing.
+- Substitute values are never sent to the bus or to the Signal K server, and the autopilot does not steer by them.
+
+**The wind of a weather service is a forecast for the area and not a measurement at the boat. Gusts and local effects are
+missing.**
+
+## System health
+admin (8.4 or newer) asks every instance with the message `getHealth` what is wrong that only the adapter knows, and
+shows it on its page "Health"; an error is also reported as an ioBroker notification. That the bus is not connected, or
+that a state of the settings does not exist, admin sees itself. nmea reports:
+
+| Check | Severity | When | What to do |
+|-------|----------|------|------------|
+| `anchorPosition` | error | the auxiliary position of the anchor alarm is no position, has longitude and latitude in the wrong order, or is more than 1 km away from the position on the bus | choose a state that gives `latitude;longitude`, or none to use the position of the bus |
+| `anchorNotification` | error | the instance that sends the anchor alarm does not exist or is switched off | switch it on or choose another one |
+| `tankCapacity` | warning | the level of a tank comes in liters, but its capacity is not set: a wrong level is sent to the bus | enter the capacity in the simulation |
+| `sensorFailed` | warning | the bus is connected, but no longer delivers a value, and a substitute value is used for more than a minute | check the sensor and its cable |
+| `substituteSource` | warning | a source of the substitute values could not help: it has no usable value, an unknown unit of speed, was not updated for a day, or its position is more than 1 km away from the one on the bus | choose another state or its unit |
+
+From a script: `sendTo('nmea.0', 'getHealth', {}, findings => log(JSON.stringify(findings)));`
+
 ## Acknowledgements
 NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using the [CANboat](https://github.com/canboat/canboat) PGN database (Apache License 2.0).
 
@@ -168,7 +228,11 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 -->
 ## Changelog
 ### **WORK IN PROGRESS**
-- (@ioSofting) New web component `iob-nmea-chart-plotter`: a sea chart with depths, sea marks, route, track, an arrow of the true wind at the boat and AIS targets with collision warning (CPA/TCPA), and beside it depth, speed, course, wind and the way to the waypoint
+- (@ioSofting) Substitute values: if a sensor fails or the gateway is not connected, the values are taken from other states, e.g. the wind of a weather service or a second GPS
+- (@ioSofting) The wind is calculated also without a compass, and at a wind speed of 0
+- (@ioSofting) nmea reports wrong settings and failed sensors to the page "Health" of admin
+- (@ioSofting) The name, the MMSI and the call sign of the boat can be entered in the settings. The own boat is no AIS target anymore, its objects are deleted
+- (@ioSofting) New web component `iob-nmea-chart-plotter`: a sea chart with depths, sea marks, route, track, an arrow of the true wind at the boat and AIS targets with collision warning (CPA/TCPA) that look like sailing boats, motor boats, catamarans, ferries, freighters and so on, and beside it depth, speed, course, wind and the way to the waypoint
 
 ### 3.4.2 (2026-12-17)
 - (@GermanBluefox) Commands to the media player, the autopilot and the anchor alarm are confirmed with ack

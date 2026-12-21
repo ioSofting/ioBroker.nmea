@@ -20,17 +20,7 @@ import { defineWebComponent } from '@iobroker/web-components/element';
 
 import { AIS_DETAIL_GROUPS, AIS_GROUPS, AisTargets, DISCOVERY_MS, findAisStates, type AisTarget } from './ais';
 import { getChartDepth, getCustomSource, getDepthSource, SEAMARKS } from './charts';
-import {
-    APPARENT_WIND,
-    type ChartColors,
-    CSS,
-    DANGER,
-    DAY,
-    type IconName,
-    ICONS,
-    NIGHT,
-    TRUE_WIND,
-} from './chartStyles';
+import { type ChartColors, CSS, DANGER, DAY, type IconName, ICONS, NIGHT, TRUE_WIND } from './chartStyles';
 import {
     type ChartView,
     formatDistance,
@@ -43,6 +33,7 @@ import {
 } from './chartView';
 import { type ChartWordKey, getChartWord } from './chartWords';
 import { type ChartPlotterSettings, getTag } from './constants';
+import { ShipSymbol } from './ships';
 import { Hint } from './Hint';
 import type { WordKey } from './i18n';
 import { MapTiles, TILE_SOURCES, type TileSource } from './MapTiles';
@@ -50,19 +41,23 @@ import {
     type Approach,
     beaufort,
     bearingTo,
+    type Box,
     closestApproach,
     crossTrack,
     DEG_TO_RAD,
     formatCoordinate,
     formatNum,
     haversine,
+    LABEL_PLACES,
     labelDistance,
     M_PER_NM,
     movePoint,
     normDeg,
     pad3,
+    signedDeg,
+    placeLabels,
     polar,
-    sectorPath,
+    textWidth,
     windArrow,
 } from './nautic';
 import { NmeaElement, SYSTEM_CONFIG } from './NmeaElement';
@@ -91,8 +86,10 @@ const MIN_SPEED = 0.5;
 const HIT_RADIUS = 24;
 /** A finger that moves less than this (px) taps */
 const TAP_TOLERANCE = 8;
-/** The names of the ships are shown for up to so many of them */
+/** At most so many ships show their name, besides the selected and the dangerous ones */
 const MAX_LABELS = 40;
+/** Size of the names of the ships, px */
+const NAME_SIZE = 12;
 /** Values of the history, the newest: at one position per second almost three hours */
 const MAX_HISTORY = 10_000;
 /** Points of the track that are drawn */
@@ -129,8 +126,13 @@ type Selection =
     /** The depth of the chart: undefined while it is asked for */
     | ({ kind: 'point'; depth?: number | null } & Point);
 
+/** The values of the boat that can be substitutes */
+type BoatValue = 'pos' | 'heading' | 'cog' | 'sog' | 'stw' | 'depth' | 'tws' | 'aws' | 'twd';
+
 /** The values of the boat at the moment of drawing; null: unknown or too old */
 interface Boat {
+    /** The values whose sensor failed: they come from elsewhere */
+    substitutes: Set<BoatValue>;
     pos: Point | null;
     heading: number | null;
     cog: number | null;
@@ -150,6 +152,23 @@ interface Ship {
     approach: Approach | null;
     /** It comes too close */
     risk: boolean;
+}
+
+/** The values that may be substitutes, and the states they are read from */
+const SUBSTITUTE_IDS: [BoatValue, string[]][] = [
+    ['heading', ['vesselHeading.headingTrue']],
+    ['cog', ['cogSogRapidUpdate.cogTrue']],
+    ['sog', ['cogSogRapidUpdate.sog']],
+    ['stw', ['speed.speedWaterReferenced']],
+    ['depth', ['waterDepth.waterDepthTrue', 'waterDepth.depth']],
+    ['tws', ['windData.windSpeedTrue']],
+    ['aws', ['windData.windSpeedApparent']],
+    ['twd', ['windData.windDirectionTrue']],
+];
+
+/** A ship on the visible part of the chart */
+interface DrawnShip extends Ship {
+    at: Pixel;
 }
 
 /** The way to the active waypoint */
@@ -180,56 +199,36 @@ function Icon({ path }: { path: string }): JSX.Element {
     );
 }
 
+/** Before a value that is a substitute */
+function SubstituteSign(): JSX.Element {
+    return <span className="substitute">≈</span>;
+}
+
 function Cell(props: {
-    name: string;
+    name: ReactNode;
     value: string;
     unit?: string;
     className?: string;
-    children?: ReactNode;
+    /** The sensor failed, the value comes from elsewhere */
+    substitute?: boolean;
 }): JSX.Element {
     return (
         <div className={`cell ${props.className || ''}`}>
             <div className="name">{props.name}</div>
             <div className="num">
+                {props.substitute ? <SubstituteSign /> : null}
                 {props.value}
                 {props.unit ? <small>{props.unit}</small> : null}
             </div>
-            {props.children}
         </div>
     );
 }
 
-/** A ship points where it heads, a sea mark is a diamond, search and rescue a circle with a cross */
-function ShipSymbol({ target, direction }: { target: AisTarget; direction: number | null }): JSX.Element {
-    if (target.cls === 'AtoN') {
-        return <path d="M 0 -8 L 8 0 L 0 8 L -8 0 Z M 0 -3 V 3 M -3 0 H 3" />;
-    }
-    if (target.cls === 'SAR') {
-        return <path d="M 0 -9 A 9 9 0 1 0 0.01 -9 M -5 0 H 5 M 0 -5 V 5" />;
-    }
-    if (direction === null) {
-        return <circle r={6} />;
-    }
-    return (
-        <path
-            d="M 0 -13 L 7.5 9 L -7.5 9 Z"
-            transform={`rotate(${direction})`}
-        />
-    );
-}
-
 /** A distance in NM; meters below 0.1 NM */
-function DistanceCell(props: {
-    name: string;
-    nm: number | null;
-    comma: boolean;
-    prefix?: string;
-    className?: string;
-}): JSX.Element {
+function DistanceCell(props: { name: string; nm: number | null; comma: boolean; prefix?: string }): JSX.Element {
     const [value, unit] = formatDistance(props.nm, props.comma).split(' ');
     return (
         <Cell
-            className={`long ${props.className || ''}`}
             name={props.name}
             value={`${props.prefix || ''}${value}`}
             unit={unit}
@@ -271,6 +270,8 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
 
     #night: boolean | null = null;
 
+    #compact: boolean | null = null;
+
     #map: MapName | null = null;
 
     readonly #layers: Partial<Record<LayerName, boolean>> = {};
@@ -281,6 +282,8 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
 
     /** The ships as they were drawn last */
     #drawnShips: { mmsi: string; at: Pixel }[] = [];
+    /** Where the names of the ships stand (index of LABEL_PLACES), so that they do not jump from drawing to drawing */
+    #labelPlaces = new Map<string, number>();
 
     #track: TrackPoint[] = [];
 
@@ -352,6 +355,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             `system.adapter.${instance}.alive`,
             ...[
                 'info.connection',
+                'info.boatName',
                 'gnssPositionData.latitude',
                 'gnssPositionData.longitude',
                 'positionRapidUpdate.latitude',
@@ -461,19 +465,25 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         return Math.max(MIN_STALE_MS, Number.isFinite(every) ? every * 1.5 : 0);
     }
 
-    /** The instance does not run or the bus is silent: nothing on it is true any more */
-    get #isSilent(): boolean {
-        const instance = this.settings.instance;
-        const isOff = (id: string): boolean => {
-            const state = this.states[id];
-            return !!state && !state.val;
-        };
-        return isOff(`system.adapter.${instance}.alive`) || isOff(`${instance}.info.connection`);
+    #isOff(id: string): boolean {
+        const state = this.states[id];
+        return !!state && !state.val;
     }
 
-    /** The state of the instance, null if it is too old */
+    /** The instance does not run */
+    get #isStopped(): boolean {
+        return this.#isOff(`system.adapter.${this.settings.instance}.alive`);
+    }
+
+    /** The instance does not run or the bus is silent: what it measured is not true any more */
+    get #isSilent(): boolean {
+        return this.#isStopped || this.#isOff(`${this.settings.instance}.info.connection`);
+    }
+
+    /** The state of the instance, null if it is too old. Without the bus only the substitute values are current */
     #fresh(id: string): ioBroker.State | null {
-        const state = this.#isSilent ? null : this.states[`${this.settings.instance}.${id}`];
+        const fullId = `${this.settings.instance}.${id}`;
+        const state = this.#isSilent && (this.#isStopped || !this.isSubstitute(fullId)) ? null : this.states[fullId];
         return state && this.#now - state.ts <= this.#staleMs ? state : null;
     }
 
@@ -500,9 +510,22 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         const gnss = this.#getPosition('gnssPositionData');
         const rapid = this.#getPosition('positionRapidUpdate');
         const heading = this.#value('vesselHeading.headingTrue', 'seatalkPilotHeading.headingMagneticTrue');
+        const pos = rapid && (!gnss || rapid.ts >= gnss.ts) ? rapid : gnss;
         const twa = this.#value('windData.windAngleTrue');
+        const substitutes = new Set<BoatValue>();
+        if (pos && pos === gnss && this.isSubstitute(`${this.settings.instance}.gnssPositionData.latitude`)) {
+            substitutes.add('pos');
+        }
+        for (const [name, ids] of SUBSTITUTE_IDS) {
+            // the one of them that is shown
+            const id = ids.find(id => this.#value(id) !== null);
+            if (id && this.isSubstitute(`${this.settings.instance}.${id}`)) {
+                substitutes.add(name);
+            }
+        }
         return {
-            pos: rapid && (!gnss || rapid.ts >= gnss.ts) ? rapid : gnss,
+            substitutes,
+            pos,
             heading,
             cog: this.#value('cogSogRapidUpdate.cogTrue', 'cogSogRapidUpdate.cog'),
             sog: this.#value('cogSogRapidUpdate.sog'),
@@ -662,13 +685,12 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             staleMinutes,
             this.#now,
         );
-        const ownMmsi = (settings.ownMmsi || '').trim();
         const cpaLimit = settings.cpaNm ?? DEFAULTS.cpaNm;
         const tcpaLimit = settings.tcpaMinutes ?? DEFAULTS.tcpaMinutes;
         const ships: Ship[] = [];
         for (const target of this.#ais.targets.values()) {
             const age = Math.max(0, this.#now - target.lastSeen);
-            if (target.own || target.mmsi === ownMmsi || age > staleMinutes * 60_000) {
+            if (target.own || age > staleMinutes * 60_000) {
                 continue;
             }
             let approach: Approach | null = null;
@@ -1094,21 +1116,80 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         );
     }
 
+    /**
+     * Finds a place for the names of the ships, the most important ones first. In a full harbor not all of them fit.
+     *
+     * @param view the chart
+     * @param ships the ships on it
+     * @param selected MMSI of the selected ship
+     * @param covered what the names must not cover besides the ships: the boat and the arrow of the wind
+     */
+    #placeNames(view: ChartView, ships: DrawnShip[], selected: string, covered: Box[]): Map<string, number> {
+        const before = this.#labelPlaces;
+        const rank = ({ target, risk }: DrawnShip): number =>
+            (risk ? 8 : 0) +
+            (target.mmsi === selected ? 4 : 0) +
+            (target.cls !== 'AtoN' && target.sog >= MIN_SPEED ? 2 : 0) +
+            (before.has(target.mmsi) ? 1 : 0);
+        const range = (ship: DrawnShip): number => ship.approach?.distance ?? 0;
+        // the sorting keeps the order of ships of the same rank and distance
+        const sorted = [...ships].sort((a, b) => rank(b) - rank(a) || range(a) - range(b));
+        const places = placeLabels(
+            sorted.map(({ target, risk, at }) => ({
+                ...at,
+                width: textWidth(this.#getShipName(target), NAME_SIZE) * (risk ? 1.08 : 1),
+                always: risk || target.mmsi === selected,
+                place: before.get(target.mmsi),
+            })),
+            [...covered, ...ships.map(({ at }) => ({ x: at.x - 11, y: at.y - 11, w: 22, h: 22 }))],
+            view,
+            MAX_LABELS,
+        );
+        this.#labelPlaces = new Map();
+        places.forEach((place, i) => {
+            if (place !== null) {
+                this.#labelPlaces.set(sorted[i].target.mmsi, place);
+            }
+        });
+        return this.#labelPlaces;
+    }
+
     /** The ships, and between them the arrow of the wind: it never covers one that comes too close */
-    #renderShips(view: ChartView, ships: Ship[], colors: ChartColors, wind: JSX.Element | null): JSX.Element | null {
+    #renderShips(
+        view: ChartView,
+        ships: Ship[],
+        colors: ChartColors,
+        boat: Pixel | null,
+        wind: { arrow: JSX.Element; covers: Box[] } | null,
+    ): JSX.Element | null {
         this.#drawnShips = [];
         if (!this.#isLayerOn('ais')) {
-            return wind;
+            return wind && wind.arrow;
         }
         const selected = this.#selection?.kind === 'ship' ? this.#selection.mmsi : '';
         const visible = ships
             .map(ship => ({ ...ship, at: view.toScreen(ship.target) }))
             .filter(({ at }) => at.x > -60 && at.y > -60 && at.x < view.w + 60 && at.y < view.h + 60);
+        const names = this.#placeNames(view, visible, selected, [
+            ...(boat ? [{ x: boat.x - 16, y: boat.y - 16, w: 32, h: 32 }] : []),
+            ...(wind?.covers ?? []),
+        ]);
+        // boats side by side: only the first one gets its picture, the others are dots
+        const pictures: Pixel[] = [];
+        const dots = new Set<string>();
+        for (const { target, at } of visible) {
+            if (pictures.some(p => Math.abs(p.x - at.x) < 19 && Math.abs(p.y - at.y) < 19)) {
+                dots.add(target.mmsi);
+            } else {
+                pictures.push(at);
+            }
+        }
         const drawn: JSX.Element[] = [];
         const dangerous: JSX.Element[] = [];
         // the most urgent one last, on top of the others
         for (const { target, risk, at } of visible.reverse()) {
             this.#drawnShips.push({ mmsi: target.mmsi, at });
+            const name = LABEL_PLACES[names.get(target.mmsi) ?? -1];
             const isShip = target.cls !== 'AtoN' && target.cls !== 'SAR';
             const color = risk ? DANGER : target.cls === 'AtoN' ? colors.aton : colors.ais;
             const moving = target.sog >= MIN_SPEED && Number.isFinite(target.cog);
@@ -1142,23 +1223,28 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                         ) : null}
                         <g
                             fill={isShip ? color : colors.halo}
-                            fillOpacity={moving || risk || !isShip ? 1 : 0.55}
+                            fillOpacity={moving || risk || !isShip ? 1 : 0.72}
                             stroke={isShip ? colors.halo : color}
                             strokeWidth={isShip ? 1.5 : 2}
                             strokeLinejoin="round"
                         >
                             <ShipSymbol
                                 target={target}
+                                details={this.#ais.details.get(target.mmsi)}
                                 direction={direction === null ? null : direction + view.rotation}
+                                metersPerPx={view.metersPerPx}
+                                ink={colors.halo}
+                                isDot={dots.has(target.mmsi)}
                             />
                         </g>
-                        {risk || target.mmsi === selected || visible.length <= MAX_LABELS ? (
+                        {name ? (
                             <text
-                                x={14}
-                                y={16}
+                                x={name.x}
+                                y={name.y + 11}
+                                textAnchor={name.anchor}
                                 fill={risk ? DANGER : colors.ink}
                                 stroke={colors.halo}
-                                fontSize={12}
+                                fontSize={NAME_SIZE}
                                 fontWeight={risk ? 700 : 400}
                             >
                                 {this.#getShipName(target)}
@@ -1171,14 +1257,14 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         return (
             <g>
                 {drawn}
-                {wind}
+                {wind?.arrow}
                 {dangerous}
             </g>
         );
     }
 
     /** The true wind at the boat, as chart plotters show it: an arrow that blows at the boat, at its end the TWS */
-    #renderWindArrow(view: ChartView, boat: Boat): JSX.Element | null {
+    #renderWindArrow(view: ChartView, boat: Boat): { arrow: JSX.Element; covers: Box[] } | null {
         if (!boat.pos || boat.twd === null || !this.#isLayerOn('wind')) {
             return null;
         }
@@ -1187,11 +1273,25 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         // smaller on a small chart
         const scale = Math.min(1, Math.max(0.6, Math.min(view.w, view.h) / 400));
         const { path, tail } = windArrow(boat.tws, 30);
-        const speed = formatNum(boat.tws, 1, this.isFloatComma);
-        const width = 58 + speed.length * 9;
+        const speed = `${boat.substitutes.has('tws') ? '≈ ' : ''}${formatNum(boat.tws, 1, this.isFloatComma)}`;
+        const width = 30 + speed.length * 9;
         const height = 24;
         const label = polar(at.x, at.y, (tail + 4 + labelDistance(width, height, from)) * scale, from);
-        return (
+        // what the arrow and its label cover: nothing else is written there
+        const covers: Box[] = [];
+        for (let r = 30; r <= tail; r += 12) {
+            const p = polar(at.x, at.y, r * scale, from);
+            covers.push({ x: p.x - 10 * scale, y: p.y - 10 * scale, w: 20 * scale, h: 20 * scale });
+        }
+        if (boat.tws !== null) {
+            covers.push({
+                x: label.x - (width / 2) * scale,
+                y: label.y - (height / 2) * scale,
+                w: width * scale,
+                h: height * scale,
+            });
+        }
+        const arrow = (
             <g className="wind-arrow">
                 <path
                     d={path}
@@ -1218,7 +1318,6 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                             fontSize={11}
                             textAnchor="middle"
                         >
-                            {'TWS '}
                             <tspan
                                 fontSize={16}
                                 fontWeight={700}
@@ -1231,6 +1330,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                 )}
             </g>
         );
+        return { arrow, covers };
     }
 
     #renderBoat(view: ChartView, boat: Boat, colors: ChartColors): JSX.Element | null {
@@ -1605,6 +1705,16 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         );
     }
 
+    #getValueName(name: BoatValue): string {
+        return name === 'pos'
+            ? this.word('position')
+            : name === 'depth'
+              ? this.word('waterDepth')
+              : name === 'heading'
+                ? 'HDG'
+                : name.toUpperCase();
+    }
+
     #renderAlarms(boat: Boat, ships: Ship[]): JSX.Element {
         const comma = this.isFloatComma;
         const isSilent = this.#isSilent;
@@ -1616,6 +1726,11 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             >
                 {isSilent ? <div className="quiet">{this.word('noData')}</div> : null}
                 {!isSilent && !boat.pos ? <div className="quiet">{this.word('noPosition')}</div> : null}
+                {boat.substitutes.size ? (
+                    <div className="quiet substitute">
+                        {`≈ ${this.word('substitutes')}: ${[...boat.substitutes].map(name => this.#getValueName(name)).join(', ')}`}
+                    </div>
+                ) : null}
                 {boat.depth !== null && boat.depth < this.#safetyDepth ? (
                     <div>{`${this.word('shallow')}: ${formatNum(boat.depth, 1, comma)} m`}</div>
                 ) : null}
@@ -1681,7 +1796,13 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                             {this.#renderTrack(view, boat, colors)}
                             {this.#renderRoute(view, boat, nav, colors)}
                             {this.#renderSelection(view, boat, ships, colors)}
-                            {this.#renderShips(view, ships, colors, this.#renderWindArrow(view, boat))}
+                            {this.#renderShips(
+                                view,
+                                ships,
+                                colors,
+                                boat.pos && view.toScreen(boat.pos),
+                                this.#renderWindArrow(view, boat),
+                            )}
                             {this.#renderBoat(view, boat, colors)}
                         </>
                     ) : null}
@@ -1781,82 +1902,104 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
     #renderWind(boat: Boat): JSX.Element {
         const comma = this.isFloatComma;
         const force = beaufort(boat.tws);
-        const renderHand = (angle: number | null, color: string): JSX.Element | null =>
+        // one hand covers the other: nothing to tell apart
+        const isApart = boat.twa !== null && boat.awa !== null && Math.abs(signedDeg(boat.twa - boat.awa)) >= 5;
+        const renderHand = (angle: number | null, isTrue: boolean): JSX.Element | null =>
             angle === null ? null : (
-                <path
-                    d="M 0 -25 L 7 -46 L -7 -46 Z"
-                    fill={color}
-                    stroke="#0B1218"
+                <g
+                    className={isTrue ? 'hand' : 'hand apparent'}
                     transform={`rotate(${angle})`}
-                />
+                >
+                    <path d="M 0 -130 V -60" />
+                    <path d="M 0 -76 L 11 -107 H -11 Z" />
+                </g>
             );
-        return (
-            <div className="cell wide tall">
-                <div className="wind">
+        const renderName = (name: string, isTrue: boolean): JSX.Element => (
+            <>
+                {name}
+                {isApart ? (
                     <svg
-                        viewBox="-50 -50 100 100"
+                        className="key"
+                        viewBox="-12 -110 24 36"
                         aria-hidden="true"
                     >
-                        <circle
-                            r={47}
-                            fill="none"
-                            stroke="#2A3A47"
-                            strokeWidth={5}
-                        />
-                        <path
-                            d={sectorPath(0, 0, 44.5, 49.5, -60, -20)}
-                            fill="#D3372F"
-                        />
-                        <path
-                            d={sectorPath(0, 0, 44.5, 49.5, 20, 60)}
-                            fill="#2C9A46"
-                        />
-                        {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map(a => (
-                            <line
-                                key={a}
-                                y1={-43}
-                                y2={a % 90 ? -39 : -35}
-                                stroke="#93A7B8"
-                                strokeWidth={1.5}
-                                transform={`rotate(${a})`}
-                            />
-                        ))}
-                        <path
-                            d={BOAT_PATH}
-                            fill="none"
-                            stroke="#93A7B8"
-                            strokeWidth={2}
-                        />
-                        {renderHand(boat.twa, TRUE_WIND)}
-                        {renderHand(boat.awa, APPARENT_WIND)}
+                        <g className={isTrue ? 'hand' : 'hand apparent'}>
+                            <path d="M 0 -76 L 11 -107 H -11 Z" />
+                        </g>
                     </svg>
-                    <div>
-                        <div
-                            className="name"
-                            style={{ color: TRUE_WIND }}
-                        >
-                            TWS
-                        </div>
-                        <div className="num">
-                            {formatNum(boat.tws, 1, comma)}
-                            <small>kn</small>
-                        </div>
-                        <div
-                            className="name"
-                            style={{ color: APPARENT_WIND }}
-                        >
-                            AWS
-                        </div>
-                        <div className="num">
-                            {formatNum(boat.aws, 1, comma)}
-                            <small>kn</small>
-                        </div>
-                    </div>
+                ) : null}
+            </>
+        );
+        return (
+            <section className="wind">
+                <div className="head">
+                    <h3>{this.word('wind')}</h3>
+                    <span>
+                        TWD {boat.substitutes.has('twd') ? <SubstituteSign /> : null}
+                        {`${pad3(boat.twd)}°`}
+                    </span>
+                    {force === null ? null : <span>· {force} Bft</span>}
                 </div>
-                <div className="sub">
-                    {`TWD ${pad3(boat.twd)}°${force === null ? '' : ` · ${this.word('windForce')} ${force}`}`}
+                <svg
+                    className="dial"
+                    viewBox="-132 -132 264 264"
+                    aria-hidden="true"
+                >
+                    <circle
+                        className="face"
+                        r={119.5}
+                    />
+                    <path
+                        className="port"
+                        d="M -110.4 -45.7 A 119.5 119.5 0 0 1 -20.8 -117.7"
+                    />
+                    <path
+                        className="starboard"
+                        d="M 20.8 -117.7 A 119.5 119.5 0 0 1 110.4 -45.7"
+                    />
+                    {Array.from({ length: 72 }, (_, i) => i * 5).map(angle => (
+                        <path
+                            key={angle}
+                            className={angle % 30 ? 'tick' : 'tick big'}
+                            d={angle % 30 ? 'M 0 -111 V -105.5' : 'M 0 -111.5 V -99.5'}
+                            transform={`rotate(${angle})`}
+                        />
+                    ))}
+                    {[0, 45, 90, 135, 180, 225, 270, 315].map(angle => (
+                        <text
+                            key={angle}
+                            x={85 * Math.sin((angle * Math.PI) / 180)}
+                            y={-85 * Math.cos((angle * Math.PI) / 180) + 5.5}
+                        >
+                            {angle > 180 ? 360 - angle : angle}
+                        </text>
+                    ))}
+                    <path
+                        className="hull"
+                        d="M 0 -56 C 15 -39 21.5 -12 21.5 10 C 21.5 24 19.5 35 18.5 45 Q 0 52 -18.5 45 C -19.5 35 -21.5 24 -21.5 10 C -21.5 -12 -15 -39 0 -56 Z"
+                    />
+                    <path
+                        className="deck"
+                        d="M 0 -39 V 35 M -12.5 14 H 12.5"
+                    />
+                    {renderHand(boat.awa, false)}
+                    {renderHand(boat.twa, true)}
+                </svg>
+                <div className="pair">
+                    <Cell
+                        name={renderName('TWS', true)}
+                        value={formatNum(boat.tws, 1, comma)}
+                        unit="kn"
+                        substitute={boat.substitutes.has('tws')}
+                    />
+                    <Cell
+                        name={renderName('AWS', false)}
+                        value={formatNum(boat.aws, 1, comma)}
+                        unit="kn"
+                        substitute={boat.substitutes.has('aws')}
+                    />
                 </div>
-            </div>
+            </section>
         );
     }
 
@@ -1875,82 +2018,119 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         // where to steer: right of the leg the boat has to go to port
         const steer = xte === null || !nav.xteSide || Math.abs(xte) < 5 ? '' : xte > 0 ? '◀ ' : '▶ ';
         return (
-            <>
+            <section className="route">
                 <Cell
-                    className="wide long extra"
+                    className="target"
                     name={nav.routeName || this.word('waypoint')}
                     value={nav.destination.name || `WP ${nav.destination.id}`}
                 />
-                <DistanceCell
-                    name="DTW"
-                    nm={nav.distance}
-                    comma={comma}
-                />
-                <Cell
-                    className="long"
-                    name="BTW"
-                    value={`${pad3(nav.bearing)}°`}
-                />
-                <DistanceCell
-                    className="extra"
-                    name="XTE"
-                    nm={xte === null ? null : Math.abs(xte) / M_PER_NM}
-                    comma={comma}
-                    prefix={steer}
-                />
-                <Cell
-                    className="long extra"
-                    name="ETA"
-                    value={eta}
-                />
-            </>
+                <div className="pair">
+                    <DistanceCell
+                        name="DTW"
+                        nm={nav.distance}
+                        comma={comma}
+                    />
+                    <Cell
+                        name="BTW"
+                        value={`${pad3(nav.bearing)}°`}
+                    />
+                </div>
+                <div className="pair extra">
+                    <DistanceCell
+                        name="XTE"
+                        nm={xte === null ? null : Math.abs(xte) / M_PER_NM}
+                        comma={comma}
+                        prefix={steer}
+                    />
+                    <Cell
+                        name="ETA"
+                        value={eta}
+                    />
+                </div>
+            </section>
         );
     }
 
-    #renderPanel(boat: Boat, nav: Navigation | null): JSX.Element {
+    #renderPanel(boat: Boat, nav: Navigation | null, isCompact: boolean): JSX.Element {
         const comma = this.isFloatComma;
         const isShallow = boat.depth !== null && boat.depth < this.#safetyDepth;
+        const name = String(this.states[`${this.settings.instance}.info.boatName`]?.val || '');
         return (
             <div className="panel">
-                <div className="values">
-                    <Cell
-                        className={isShallow ? 'wide tall depth bad' : 'wide tall depth'}
-                        name={this.word('waterDepth')}
-                        value={formatNum(boat.depth, boat.depth !== null && boat.depth >= 100 ? 0 : 1, comma)}
-                        unit="m"
-                    >
-                        {this.#renderDepthChart()}
-                    </Cell>
-                    <Cell
-                        name="SOG"
-                        value={formatNum(boat.sog, 1, comma)}
-                        unit="kn"
-                    />
-                    <Cell
-                        name="COG"
-                        value={`${pad3(boat.cog)}°`}
-                    />
-                    <Cell
-                        className="extra"
-                        name="STW"
-                        value={formatNum(boat.stw, 1, comma)}
-                        unit="kn"
-                    />
-                    <Cell
-                        className="extra"
-                        name="HDG"
-                        value={`${pad3(boat.heading)}°`}
-                    />
+                <div className={nav ? 'values routed' : 'values'}>
+                    <header>
+                        <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                        >
+                            <path d={ICONS.boat} />
+                        </svg>
+                        <h2 title={name}>{name}</h2>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                this.#compact = !isCompact;
+                                this.#draw();
+                            }}
+                        >
+                            {this.word(isCompact ? 'details' : 'compact')}
+                        </button>
+                    </header>
+                    <div className={isShallow ? 'depth bad' : 'depth'}>
+                        <Cell
+                            className={boat.depth === null ? 'none' : ''}
+                            name={this.word('waterDepth')}
+                            value={formatNum(boat.depth, boat.depth !== null && boat.depth >= 100 ? 0 : 1, comma)}
+                            unit="m"
+                            substitute={boat.substitutes.has('depth')}
+                        />
+                        {boat.depth === null ? <span>{this.word('noReading')}</span> : this.#renderDepthChart()}
+                    </div>
+                    <div className="pair">
+                        <Cell
+                            name="SOG"
+                            value={formatNum(boat.sog, 1, comma)}
+                            unit="kn"
+                            substitute={boat.substitutes.has('sog')}
+                        />
+                        <Cell
+                            name="COG"
+                            value={`${pad3(boat.cog)}°`}
+                            substitute={boat.substitutes.has('cog')}
+                        />
+                    </div>
+                    <div className="pair extra">
+                        <Cell
+                            name="STW"
+                            value={formatNum(boat.stw, 1, comma)}
+                            unit="kn"
+                            substitute={boat.substitutes.has('stw')}
+                        />
+                        <Cell
+                            name="HDG"
+                            value={`${pad3(boat.heading)}°`}
+                            substitute={boat.substitutes.has('heading')}
+                        />
+                    </div>
                     {this.#renderWind(boat)}
                     {nav ? this.#renderNavigation(nav) : null}
-                    <div className="cell wide extra">
-                        <div className="name">{this.word('position')}</div>
-                        <div className="sub">
+                    <section className="position extra">
+                        <svg
+                            viewBox="-13 -13 26 26"
+                            aria-hidden="true"
+                        >
+                            <path d="M 0 -13 V -6 M 0 13 V 6 M -13 0 H -6 M 13 0 H 6" />
+                            <circle r={9} />
+                            <circle r={2.2} />
+                        </svg>
+                        <div>
+                            {boat.substitutes.has('pos') ? <SubstituteSign /> : null}
                             {boat.pos ? formatCoordinate(boat.pos.lat, 'lat', comma) : '—'}
                             <br />
                             {boat.pos ? formatCoordinate(boat.pos.lon, 'lon', comma) : '—'}
                         </div>
-                    </div>
+                        <span>{this.word('position')}</span>
+                    </section>
                 </div>
             </div>
         );
@@ -1985,10 +2165,11 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         this.#updateTrack(boat);
         const nav = this.#getNavigation(boat);
         const ships = this.#getShips(boat);
+        const isCompact = this.#compact ?? !!this.settings.compact;
         return (
-            <div className={this.editMode ? 'plotter edit' : 'plotter'}>
+            <div className={`plotter${this.editMode ? ' edit' : ''}${isCompact ? ' compact' : ''}`}>
                 {this.#renderChart(boat, nav, ships)}
-                {(this.settings.showInstruments ?? true) ? this.#renderPanel(boat, nav) : null}
+                {(this.settings.showInstruments ?? true) ? this.#renderPanel(boat, nav, isCompact) : null}
             </div>
         );
     }

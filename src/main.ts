@@ -43,6 +43,17 @@ import { ENGINE_J1939_PGNS, processEngineJ1939 } from './lib/engineJ1939';
 import { AddressClaim } from './lib/addressClaim';
 import { AnchorAlarm } from './lib/anchorAlarm';
 import { AnchorTracker } from './lib/anchorTracker';
+import { OwnShip, type OwnShipInfo } from './lib/ownShip';
+import { healthFindings, isLiters, readHealthInput } from './lib/health';
+import {
+    Q_NO_SENSOR,
+    Q_SUBSTITUTE,
+    SIGNAL_IDS,
+    SUBSTITUTE_STATES,
+    Substitutes,
+    type Substitution,
+} from './lib/substitutes';
+import { computeApparentFromTrue, computeTrueFromApparent, normDeg, signedDeg } from './lib/wind';
 import { PGNS_WITHOUT_STATES, registerRaymarinePgns } from './lib/raymarinePgns';
 import { dropImplausibleFields } from './lib/plausibility';
 import { answerStateUsages, StateUsageCache } from './lib/stateUsages';
@@ -66,15 +77,6 @@ const WELL_KNOWN_AIS_GROUPS = [
 
 const DEG = Math.PI / 180;
 const MS_TO_KN = 1.9438444924574;
-
-function normDeg(d: number): number {
-    return ((d % 360) + 360) % 360;
-}
-
-function signedDeg(d: number): number {
-    const a = normDeg(d);
-    return a > 180 ? a - 360 : a;
-}
 
 // Port/starboard single-letter abbreviations per language, used to render the Seatalk
 // Pilot Wind Datum the way the Raymarine pilot head does (e.g. "130°P" / in German
@@ -109,51 +111,6 @@ function formatWindDatum(rad: number, lang: string): string {
     return deg < 180 ? `${deg}°${side.starboard}` : `${360 - deg}°${side.port}`;
 }
 
-// V_apparent = V_true - V_boat, so V_true = V_apparent + V_boat.
-// AWA is measured relative to the vessel bow, which points along `headingDeg`;
-// `boatSpeed`/`boatCourseDeg` picks the reference frame (water: STW+heading → water-ref TW;
-// ground: SOG+COG → ground-ref TW).
-function computeTrueFromApparent(
-    awaDeg: number,
-    aws: number,
-    boatSpeed: number,
-    boatCourseDeg: number,
-    headingDeg: number,
-): { twa: number; tws: number; twd: number } {
-    const awdCompass = normDeg(headingDeg + awaDeg); // direction wind comes FROM
-    const aE = -aws * Math.sin(awdCompass * DEG); // apparent vector going-TO, east
-    const aN = -aws * Math.cos(awdCompass * DEG);
-    const bE = boatSpeed * Math.sin(boatCourseDeg * DEG);
-    const bN = boatSpeed * Math.cos(boatCourseDeg * DEG);
-    const tE = aE + bE;
-    const tN = aN + bN;
-    const tws = Math.sqrt(tE * tE + tN * tN);
-    const toCompass = normDeg((Math.atan2(tE, tN) * 180) / Math.PI);
-    const twd = normDeg(toCompass + 180); // "comes FROM"
-    const twa = signedDeg(twd - headingDeg);
-    return { twa, tws, twd };
-}
-
-function computeApparentFromTrue(
-    twdDeg: number,
-    tws: number,
-    boatSpeed: number,
-    boatCourseDeg: number,
-    headingDeg: number,
-): { awa: number; aws: number; awd: number } {
-    const tE = -tws * Math.sin(twdDeg * DEG);
-    const tN = -tws * Math.cos(twdDeg * DEG);
-    const bE = boatSpeed * Math.sin(boatCourseDeg * DEG);
-    const bN = boatSpeed * Math.cos(boatCourseDeg * DEG);
-    const aE = tE - bE;
-    const aN = tN - bN;
-    const aws = Math.sqrt(aE * aE + aN * aN);
-    const toCompass = normDeg((Math.atan2(aE, aN) * 180) / Math.PI);
-    const awd = normDeg(toCompass + 180);
-    const awa = signedDeg(awd - headingDeg);
-    return { awa, aws, awd };
-}
-
 export class NmeaAdapter extends Adapter {
     declare config: NmeaConfig;
 
@@ -163,7 +120,8 @@ export class NmeaAdapter extends Adapter {
 
     private userId2Name: Record<string, { name: string; ts: number }> = {};
 
-    private values: Record<string, { val: ioBroker.StateValue; ts: number }> = {};
+    /** The last written values; `q` is set if the value is a substitute */
+    private values: Record<string, { val: ioBroker.StateValue; ts: number; q?: number }> = {};
     /** "PGN.field" of the fields whose values were no measurement, logged once */
     private implausibleNoted = new Set<string>();
 
@@ -202,6 +160,30 @@ export class NmeaAdapter extends Adapter {
     private anchorAlarm: AnchorAlarm | null = null;
 
     private anchorTracker: AnchorTracker | null = null;
+
+    /** The own boat, which is no AIS target */
+    private ownShip = new OwnShip({});
+
+    /** What was published about the own boat, and the MMSI whose AIS objects are deleted */
+    private ownShipInfo: OwnShipInfo = { name: '', mmsi: '', callSign: '' };
+
+    /** Replaces the values that the bus does not deliver; null if switched off */
+    private substitutes: Substitutes | null = null;
+
+    private substituteInterval: ioBroker.Interval | undefined | null = null;
+
+    private isSubstituting = false;
+
+    private readonly ownAisRemoved = new Set<string>();
+
+    /** The states that exist only because of substitute values, until the bus delivers them */
+    private substituteStates = new Set<string>();
+
+    /** The failed values as last published */
+    private substitutions: Substitution[] = [];
+
+    /** When the failure of a value was logged, ms: a loose contact must not fill the log */
+    private substituteLogged: Record<string, number> = {};
 
     private windSpeeds: { tws: number; ts: number }[] | null = null;
 
@@ -255,6 +237,12 @@ export class NmeaAdapter extends Adapter {
             simulateAddress: 204,
             approximateMs: 10000,
             applyGpsTimeZoneToSystem: false,
+            boatName: '',
+            ownMmsi: '',
+            ownCallSign: '',
+            substituteEnabled: false,
+            substituteTimeout: 10,
+            substitute: [],
             deleteAisAfter: 3600,
             pressureAlertDiff: 4,
             pressureAlertMinutes: 240,
@@ -446,13 +434,7 @@ export class NmeaAdapter extends Adapter {
                         // PGN 127505 expects the level in % (0..100). If the source state is in liters,
                         // convert it to a percentage via the configured capacity.
                         const unit = this.simulationsUnits[sim.oid];
-                        if (
-                            unit === 'l' ||
-                            unit === 'liter' ||
-                            unit === 'liters' ||
-                            unit === 'litre' ||
-                            unit === 'litres'
-                        ) {
+                        if (isLiters(unit)) {
                             if (sim.capacity && sim.capacity > 0) {
                                 level = (level / sim.capacity) * 100;
                             } else {
@@ -494,16 +476,22 @@ export class NmeaAdapter extends Adapter {
         }
     }
 
-    async writeState(id: string, val: ioBroker.StateValue, states?: Record<string, string>): Promise<void> {
+    async writeState(id: string, val: ioBroker.StateValue, states?: Record<string, string>, q = 0): Promise<void> {
         if (val !== undefined) {
+            if (!q) {
+                this.onMeasured(id, val);
+            }
             if (
                 !this.values[id] ||
                 val !== this.values[id].val ||
+                q !== (this.values[id].q ?? 0) ||
                 !this.config.updateAtLeastEveryMs ||
                 Date.now() - this.values[id].ts >= this.config.updateAtLeastEveryMs
             ) {
-                this.values[id] = { val, ts: Date.now() };
-                if (states && val !== null && val !== undefined) {
+                this.values[id] = { val, ts: Date.now(), q };
+                if (q) {
+                    await this.setState(id, { val, ack: true, q: q as ioBroker.State['q'] });
+                } else if (states && val !== null && val !== undefined) {
                     if (states[val.toString()] !== undefined) {
                         await this.setState(id, states[val.toString()], true);
                     } else {
@@ -521,160 +509,304 @@ export class NmeaAdapter extends Adapter {
         const windAngleDeg = (fields.windAngle * 180) / Math.PI;
         const windSpeedKn = fields.windSpeed * MS_TO_KN;
         const reference: string = typeof fields.reference === 'string' ? fields.reference : '';
+        const num = (id: string): number | undefined => {
+            const val = this.values[id]?.val;
+            return typeof val === 'number' ? val : undefined;
+        };
 
-        const magVariation = this.values[this.config.magneticVariation || 'magneticVariation.variation']?.val as
-            | number
-            | undefined;
+        const magVariation = num(this.config.magneticVariation || 'magneticVariation.variation');
 
         // Resolve vessel heading (compass, true). Prefer a true-heading source, then magnetic + variation,
         // then COG as a last-resort approximation (ignores leeway/current).
-        let heading: number | undefined;
-        if (this.values['vesselHeading.headingTrue']) {
-            heading = this.values['vesselHeading.headingTrue'].val as number;
-        } else if (this.values['seatalkPilotHeading.headingMagneticTrue']) {
-            heading = this.values['seatalkPilotHeading.headingMagneticTrue'].val as number;
-        } else if (this.values['vesselHeading.headingMagnetic'] && magVariation !== undefined) {
-            heading = normDeg((this.values['vesselHeading.headingMagnetic'].val as number) + magVariation);
-        } else if (this.values['cogSogRapidUpdate.cogTrue']) {
-            heading = this.values['cogSogRapidUpdate.cogTrue'].val as number;
-        } else if (this.values['directionData.cogTrue']) {
-            heading = this.values['directionData.cogTrue'].val as number;
+        let heading = num('vesselHeading.headingTrue') ?? num('seatalkPilotHeading.headingMagneticTrue');
+        if (heading === undefined && magVariation !== undefined) {
+            const magnetic = num('vesselHeading.headingMagnetic');
+            heading = magnetic === undefined ? undefined : normDeg(magnetic + magVariation);
         }
+        heading ??= num('cogSogRapidUpdate.cogTrue') ?? num('directionData.cogTrue');
 
-        if (heading === undefined) {
-            this.trueWindAngleError ||= 0;
-            if (this.trueWindAngleError < 100) {
-                this.trueWindAngleError++;
-            }
-            if (this.trueWindAngleError === 50) {
-                this.log.warn('Could not find vessel heading for true-wind calculation');
-            }
-            return;
+        if (heading === undefined && this.trueWindAngleError < 50 && ++this.trueWindAngleError === 50) {
+            this.log.warn('Could not find vessel heading for true-wind calculation');
         }
+        // without a heading everything is relative to the bow: only the compass directions are missing
+        const bow = heading ?? 0;
 
         // Resolve boat motion: prefer STW (water-referenced TW) with heading, fall back to SOG+COG.
         let motionSpeed: number | undefined;
-        let motionCourse: number | undefined;
-        if (this.values['speed.speedWaterReferenced']) {
-            motionSpeed = this.values['speed.speedWaterReferenced'].val as number;
-            motionCourse = heading;
-        } else if (this.values['cogSogRapidUpdate.sog']) {
-            motionSpeed = this.values['cogSogRapidUpdate.sog'].val as number;
-            motionCourse = (this.values['cogSogRapidUpdate.cogTrue']?.val as number | undefined) ?? heading;
-        } else if (this.values['directionData.sog']) {
-            motionSpeed = this.values['directionData.sog'].val as number;
-            motionCourse = (this.values['directionData.cogTrue']?.val as number | undefined) ?? heading;
+        let motionCourse = bow;
+        const stw = num('speed.speedWaterReferenced');
+        const sogChannel = ['cogSogRapidUpdate', 'directionData'].find(channel => num(`${channel}.sog`) !== undefined);
+        if (stw !== undefined && (!sogChannel || !this.values['speed.speedWaterReferenced'].q)) {
+            motionSpeed = stw;
+        } else if (sogChannel) {
+            motionSpeed = num(`${sogChannel}.sog`);
+            motionCourse = heading === undefined ? bow : (num(`${sogChannel}.cogTrue`) ?? bow);
         }
 
-        if (motionSpeed === undefined || motionCourse === undefined) {
-            this.trueWindSpeedError ||= 0;
-            if (this.trueWindSpeedError < 100) {
-                this.trueWindSpeedError++;
-            }
-            if (this.trueWindSpeedError === 50) {
-                this.log.warn('Could not find boat speed for true-wind calculation');
-            }
-            return;
+        if (motionSpeed === undefined && this.trueWindSpeedError < 50 && ++this.trueWindSpeedError === 50) {
+            this.log.warn('Could not find boat speed for true-wind calculation');
         }
 
-        // Derive the full set {AWA, AWS, AWD, TWA, TWS, TWD} from whatever the PGN provides.
-        let twa: number;
-        let tws: number;
-        let twd: number;
-        let awa: number;
-        let aws: number;
-        let awd: number;
+        // Derive the set {AWA, AWS, AWD, TWA, TWS, TWD} from whatever the PGN provides.
+        const wind: { twa?: number; tws?: number; twd?: number; awa?: number; aws?: number; awd?: number } = {};
 
         if (reference.includes('Apparent')) {
-            awa = signedDeg(windAngleDeg);
-            aws = windSpeedKn;
-            awd = normDeg(heading + awa);
-            ({ twa, tws, twd } = computeTrueFromApparent(awa, aws, motionSpeed, motionCourse, heading));
+            wind.awa = signedDeg(windAngleDeg);
+            wind.aws = windSpeedKn;
+            wind.awd = normDeg(bow + wind.awa);
+            if (motionSpeed !== undefined) {
+                Object.assign(wind, computeTrueFromApparent(wind.awa, wind.aws, motionSpeed, motionCourse, bow));
+            }
         } else if (reference.includes('True (boat')) {
-            twa = signedDeg(windAngleDeg);
-            tws = windSpeedKn;
-            twd = normDeg(heading + twa);
-            ({ awa, aws, awd } = computeApparentFromTrue(twd, tws, motionSpeed, motionCourse, heading));
+            wind.twa = signedDeg(windAngleDeg);
+            wind.tws = windSpeedKn;
+            wind.twd = normDeg(bow + wind.twa);
+            if (motionSpeed !== undefined) {
+                Object.assign(wind, computeApparentFromTrue(wind.twd, wind.tws, motionSpeed, motionCourse, bow));
+            }
         } else if (reference.includes('True')) {
             // True, referenced to North — windAngle is a compass bearing.
-            twd = reference.includes('Magnetic') ? normDeg(windAngleDeg + (magVariation ?? 0)) : normDeg(windAngleDeg);
-            tws = windSpeedKn;
-            twa = signedDeg(twd - heading);
-            ({ awa, aws, awd } = computeApparentFromTrue(twd, tws, motionSpeed, motionCourse, heading));
+            const twd = reference.includes('Magnetic')
+                ? normDeg(windAngleDeg + (magVariation ?? 0))
+                : normDeg(windAngleDeg);
+            wind.tws = windSpeedKn;
+            if (heading === undefined) {
+                await this.writeWind(this.pgn2entry[data.pgn].Id, { tws: wind.tws, twd });
+                return;
+            }
+            wind.twd = twd;
+            wind.twa = signedDeg(twd - heading);
+            if (motionSpeed !== undefined) {
+                Object.assign(wind, computeApparentFromTrue(twd, wind.tws, motionSpeed, motionCourse, heading));
+            }
         } else {
             this.log.debug(`Unknown wind Reference: ${reference}`);
             return;
         }
+        if (heading === undefined) {
+            delete wind.twd;
+            delete wind.awd;
+        }
+        await this.writeWind(this.pgn2entry[data.pgn].Id, wind);
+    }
 
-        const round1 = (x: number): number => Math.round(x * 10) / 10;
-        const round2 = (x: number): number => Math.round(x * 100) / 100;
-
-        const twdR = round1(twd);
-        const awdR = round1(awd);
-        const twsR = round2(tws);
-        const awsR = round2(aws);
-        const twaR = round1(twa);
-        const awaR = round1(awa);
-
-        const channelId = this.pgn2entry[data.pgn].Id;
-        const twdId = `${channelId}.windDirectionTrue`;
-        const twsId = `${channelId}.windSpeedTrue`;
-        const avwdId = `${channelId}.windDirectionAverage`;
-        const avwsId = `${channelId}.windSpeedAverage`;
-        const maxwsId = `${channelId}.windSpeedMax`;
-        const awdId = `${channelId}.windDirectionApparent`;
-        const awsId = `${channelId}.windSpeedApparent`;
-        const twaId = `${channelId}.windAngleTrue`;
-        const awaId = `${channelId}.windAngleApparent`;
-
-        await this.ensureWindState(twdId, 'True Wind Direction', '°', 'value.direction.wind');
-        await this.ensureWindState(twsId, 'True Wind Speed', 'kn', 'value.speed.wind');
-        await this.ensureWindState(avwdId, 'Average Wind Direction', '°', 'value.direction.wind');
-        await this.ensureWindState(avwsId, 'Average Wind Speed', 'kn', 'value.speed.wind');
-        await this.ensureWindState(maxwsId, 'Maximal Wind Speed', 'kn', 'value.speed.wind');
-        await this.ensureWindState(awdId, 'Apparent Wind Direction', '°', 'value.direction.wind');
-        await this.ensureWindState(awsId, 'Apparent Wind Speed', 'kn', 'value.speed.wind');
-        await this.ensureWindState(awaId, 'Apparent Wind Angle (rel. to bow)', '°', 'value.direction.wind');
-        await this.ensureWindState(twaId, 'True Wind Angle (rel. to bow)', '°', 'value.direction.wind');
+    /** Writes the measured wind as far as it is known, and its average and maximum over `approximateMs` */
+    private async writeWind(
+        channelId: string,
+        wind: { twa?: number; tws?: number; twd?: number; awa?: number; aws?: number; awd?: number },
+    ): Promise<void> {
+        const write = async (
+            name: string,
+            title: string,
+            val: number | undefined,
+            digits: number,
+            isSpeed = false,
+        ): Promise<void> => {
+            if (val !== undefined) {
+                const id = `${channelId}.${name}`;
+                await this.ensureWindState(
+                    id,
+                    title,
+                    isSpeed ? 'kn' : '°',
+                    isSpeed ? 'value.speed.wind' : 'value.direction.wind',
+                );
+                await this.writeState(id, Math.round(val * 10 ** digits) / 10 ** digits);
+            }
+        };
+        await write('windDirectionTrue', 'True Wind Direction', wind.twd, 1);
+        await write('windSpeedTrue', 'True Wind Speed', wind.tws, 2, true);
+        await write('windDirectionApparent', 'Apparent Wind Direction', wind.awd, 1);
+        await write('windSpeedApparent', 'Apparent Wind Speed', wind.aws, 2, true);
+        await write('windAngleTrue', 'True Wind Angle (rel. to bow)', wind.twa, 1);
+        await write('windAngleApparent', 'Apparent Wind Angle (rel. to bow)', wind.awa, 1);
 
         // Rolling window for averages / max over `approximateMs`.
         const now = Date.now();
-        this.windSpeeds ||= [];
-        this.windSpeeds.push({ tws: twsR, ts: now });
-        this.windSpeeds = this.windSpeeds.filter(w => now - w.ts < this.config.approximateMs);
+        if (wind.twd !== undefined) {
+            this.windDirs ||= [];
+            this.windDirs.push({ twd: wind.twd, ts: now });
+            this.windDirs = this.windDirs.filter(w => now - w.ts < this.config.approximateMs);
+            // Circular mean for direction — arithmetic mean wraps badly near 0°/360°.
+            let sumSin = 0;
+            let sumCos = 0;
+            for (const w of this.windDirs) {
+                sumSin += Math.sin(w.twd * DEG);
+                sumCos += Math.cos(w.twd * DEG);
+            }
+            const average = normDeg((Math.atan2(sumSin, sumCos) * 180) / Math.PI);
+            await write('windDirectionAverage', 'Average Wind Direction', average, 1);
+        }
+        if (wind.tws !== undefined) {
+            this.windSpeeds ||= [];
+            this.windSpeeds.push({ tws: wind.tws, ts: now });
+            this.windSpeeds = this.windSpeeds.filter(w => now - w.ts < this.config.approximateMs);
+            const sum = this.windSpeeds.reduce((total, w) => total + w.tws, 0);
+            await write('windSpeedAverage', 'Average Wind Speed', sum / this.windSpeeds.length, 2, true);
+            await write('windSpeedMax', 'Maximal Wind Speed', Math.max(...this.windSpeeds.map(w => w.tws)), 2, true);
+        }
+    }
 
-        this.windDirs ||= [];
-        this.windDirs.push({ twd: twdR, ts: now });
-        this.windDirs = this.windDirs.filter(w => now - w.ts < this.config.approximateMs);
+    /** The bus delivered a value: it needs no substitute */
+    private onMeasured(id: string, val: ioBroker.StateValue): void {
+        this.substitutes?.onBus(id, val);
+        if (val !== null && this.substituteStates.delete(id)) {
+            this.extendObject(id, { native: { substitute: false } }).catch(e =>
+                this.log.warn(`Cannot update ${id}: ${e}`),
+            );
+        }
+    }
 
-        let sumSpeed = 0;
-        let maxSpeed = 0;
-        for (const w of this.windSpeeds) {
-            sumSpeed += w.tws;
-            if (w.tws > maxSpeed) {
-                maxSpeed = w.tws;
+    /** Starts to replace the values that the bus does not deliver, with the sources of the settings */
+    private async startSubstitutes(): Promise<void> {
+        if (!this.config.substituteEnabled) {
+            if (await this.getObjectAsync('substitute.active')) {
+                await this.setState('substitute.active', false, true);
+                await this.setState('substitute.values', '[]', true);
+            }
+            return;
+        }
+        await this.setObjectNotExistsAsync('substitute', {
+            type: 'channel',
+            common: { name: I18n.getTranslatedObject('Substitute values') },
+            native: {},
+        });
+        await this.setObjectNotExistsAsync('substitute.active', {
+            type: 'state',
+            common: {
+                name: I18n.getTranslatedObject('Substitute values are used'),
+                type: 'boolean',
+                role: 'indicator',
+                read: true,
+                write: false,
+                def: false,
+            },
+            native: {},
+        });
+        await this.setObjectNotExistsAsync('substitute.values', {
+            type: 'state',
+            common: {
+                name: I18n.getTranslatedObject('Values that the bus does not deliver'),
+                type: 'string',
+                role: 'json',
+                read: true,
+                write: false,
+                def: '[]',
+            },
+            native: {},
+        });
+
+        const substitutes = new Substitutes(this.config, this.namespace);
+        for (const id of new Set([...SIGNAL_IDS, ...Object.keys(SUBSTITUTE_STATES)])) {
+            const obj = await this.getObjectAsync(id);
+            if (obj?.native?.substitute) {
+                this.substituteStates.add(id);
+            } else if (obj) {
+                substitutes.setKnown(id);
             }
         }
-        const avgSpeed = Math.round((sumSpeed / this.windSpeeds.length) * 100) / 100;
-
-        // Circular mean for direction — arithmetic mean wraps badly near 0°/360°.
-        let sumSin = 0;
-        let sumCos = 0;
-        for (const w of this.windDirs) {
-            sumSin += Math.sin(w.twd * DEG);
-            sumCos += Math.cos(w.twd * DEG);
+        for (const oid of substitutes.sourceIds) {
+            try {
+                const obj = await this.getForeignObjectAsync(oid);
+                if (!obj) {
+                    this.log.warn(`The source ${oid} of the substitute values does not exist`);
+                }
+                substitutes.setSource(oid, obj && ((obj.common as ioBroker.StateCommon)?.unit ?? ''));
+                await this.subscribeForeignStatesAsync(oid);
+                substitutes.onSource(oid, await this.getForeignStateAsync(oid));
+            } catch (e) {
+                this.log.warn(`Cannot read the source ${oid} of the substitute values: ${(e as Error).message}`);
+            }
         }
-        const avgDir = Math.round(normDeg((Math.atan2(sumSin, sumCos) * 180) / Math.PI) * 10) / 10;
+        this.substitutes = substitutes;
+        this.substituteInterval = this.setInterval(() => void this.updateSubstitutes(), 1000);
+    }
 
-        await this.writeState(twdId, twdR);
-        await this.writeState(twsId, twsR);
-        await this.writeState(awdId, awdR);
-        await this.writeState(awsId, awsR);
-        await this.writeState(twaId, twaR);
-        await this.writeState(awaId, awaR);
-        await this.writeState(avwdId, avgDir);
-        await this.writeState(avwsId, avgSpeed);
-        await this.writeState(maxwsId, Math.round(maxSpeed * 100) / 100);
+    /** Writes the substitutes of the values that the bus does not deliver now */
+    private async updateSubstitutes(): Promise<void> {
+        if (!this.substitutes || this.isSubstituting) {
+            return;
+        }
+        this.isSubstituting = true;
+        try {
+            const { states, position, failed } = this.substitutes.resolve();
+            for (const [id, val] of states) {
+                await this.writeSubstitute(id, val);
+            }
+            if (position) {
+                // the anchor alarm must not wait for a GPS that is dead
+                this.anchorAlarm?.onPosition(position.lat, position.lon);
+                this.anchorTracker?.onNmeaPosition(position.lat, position.lon);
+            }
+            await this.publishSubstitutions(failed);
+        } catch (e) {
+            this.log.warn(`Cannot write the substitute values: ${(e as Error).message}`);
+        } finally {
+            this.isSubstituting = false;
+        }
+    }
+
+    private async writeSubstitute(id: string, val: ioBroker.StateValue): Promise<void> {
+        if (val === null) {
+            // an old value would look like a measured one
+            if (this.values[id]?.val === null) {
+                return;
+            }
+            if (!this.values[id] && !(await this.getObjectAsync(id))) {
+                this.values[id] = { val: null, ts: Date.now() };
+                return;
+            }
+            await this.writeState(id, null, undefined, Q_NO_SENSOR);
+            return;
+        }
+        if (!this.values[id]?.val && !(await this.getObjectAsync(id))) {
+            // the gateway never delivered this value
+            const { pgn, name, role, unit, type } = SUBSTITUTE_STATES[id];
+            await this.createNmeaChannel(pgn);
+            await this.setObjectNotExistsAsync(id, {
+                type: 'state',
+                common: { name, role, type: type ?? 'number', unit, read: true, write: false },
+                native: { substitute: true },
+            });
+            this.substituteStates.add(id);
+        }
+        await this.writeState(id, val, undefined, Q_SUBSTITUTE);
+    }
+
+    /** Tells which values the bus does not deliver, in the states and in the log */
+    private async publishSubstitutions(failed: Substitution[]): Promise<void> {
+        const before = this.substitutions;
+        const isSame = (a: Substitution, b: Substitution): boolean => a.type === b.type && a.source === b.source;
+        const started = failed.filter(item => !before.some(old => isSame(old, item)));
+        const ended = before.filter(item => !failed.some(({ type }) => type === item.type));
+        const isFirst = !before.length && !this.values['substitute.values'];
+        if (!started.length && !ended.length && !isFirst) {
+            return;
+        }
+        this.substitutions = failed;
+        this.values['substitute.values'] = { val: null, ts: Date.now() };
+        await this.setState('substitute.active', !!failed.filter(({ source }) => source).length, true);
+        await this.setState(
+            'substitute.values',
+            JSON.stringify(failed.map(({ type, source, since }) => ({ value: type, source, since }))),
+            true,
+        );
+
+        const now = Date.now();
+        // a failure after the start is news, also if the value was missing during the start
+        const getKey = ({ type, seen }: Substitution): string => `${type} ${seen}`;
+        const isNew = started.some(item => now - (this.substituteLogged[getKey(item)] ?? 0) >= 600_000);
+        if (started.length) {
+            const list = started.map(({ type, source }) => `${type}: ${source ? `using ${source}` : 'no substitute'}`);
+            const isWarning = started.some(({ source, seen }) => source && seen);
+            const text = `Values that the bus does not deliver: ${list.join(', ')}`;
+            this.log[isNew ? (isWarning ? 'warn' : 'info') : 'debug'](text);
+            if (isNew) {
+                started.forEach(item => (this.substituteLogged[getKey(item)] = now));
+            }
+        }
+        if (ended.length) {
+            this.log.info(`The bus delivers again: ${ended.map(({ type }) => type).join(', ')}`);
+        }
     }
 
     private async ensureWindState(id: string, name: string, unit: string, role: string): Promise<void> {
@@ -775,7 +907,8 @@ export class NmeaAdapter extends Adapter {
                 ids.push(`${channelId}.waterDepthTrue`);
             }
             for (const id of ids) {
-                if (this.values[id]?.val === null) {
+                // null already, or a substitute stands there
+                if (this.values[id]?.val === null || this.values[id]?.q) {
                     continue;
                 }
                 if (this.values[id] || (await this.getObjectAsync(id))) {
@@ -1156,6 +1289,60 @@ export class NmeaAdapter extends Adapter {
         }, 1000);
     }
 
+    /**
+     * The own AIS transponder reports this boat like any other ship: it is no AIS target, neither in the objects nor
+     * in Signal K
+     *
+     * @param fields the fields of an AIS message
+     * @returns true if the message is about the own boat
+     */
+    private async isOwnAis(fields: Record<string, any>): Promise<boolean> {
+        const wasUnreliable = this.ownShip.isMarkUnreliable;
+        const isOwn = this.ownShip.onAis(fields);
+        if (this.ownShip.isMarkUnreliable && !wasUnreliable) {
+            this.log.info(
+                'Several ships are reported as the own AIS transponder. Enter the MMSI of the boat in the settings, so that it does not appear as an AIS target',
+            );
+        }
+        if (isOwn) {
+            await this.publishOwnShip();
+            const mmsi = String(fields.userId);
+            if (!this.ownAisRemoved.has(mmsi)) {
+                this.ownAisRemoved.add(mmsi);
+                await this.removeAis(mmsi);
+            }
+        }
+        return isOwn;
+    }
+
+    /** Deletes what an older version or a run without the MMSI has written about the own boat */
+    private async removeAis(mmsi: string): Promise<void> {
+        const prefix = `${this.namespace}.`;
+        const view = await this.getObjectViewAsync('system', 'state', {
+            startkey: prefix,
+            endkey: `${prefix}香`,
+        });
+        for (const { id } of view.rows) {
+            if (/^\w*ais\w*\.\d+$/i.test(id.substring(prefix.length)) && id.endsWith(`.${mmsi}`)) {
+                await this.delObjectAsync(id);
+                delete this.createsChannelAndStates[id.substring(prefix.length)];
+            }
+        }
+    }
+
+    /** The name, the MMSI and the call sign of the boat, as soon as they are known */
+    private async publishOwnShip(): Promise<void> {
+        const info = this.ownShip.info;
+        const names: Record<keyof OwnShipInfo, string> = { name: 'boatName', mmsi: 'mmsi', callSign: 'callSign' };
+        for (const key of Object.keys(names) as (keyof OwnShipInfo)[]) {
+            if (info[key] && info[key] !== this.ownShipInfo[key]) {
+                await this.setState(`info.${names[key]}`, info[key], true);
+            }
+        }
+        this.ownShipInfo = info;
+        this.signalKServer?.setOwnShip(info);
+    }
+
     async processAisData(data: PGN): Promise<void> {
         const fields: Record<string, any> = data.fields;
         const aisId = `${this.pgn2entry[data.pgn].Id}.${fields.userId}`;
@@ -1266,6 +1453,10 @@ export class NmeaAdapter extends Adapter {
                 await this.onImplausibleFields(data.pgn, dropped);
             }
 
+            if ((data.fields as Record<string, any>).userId && (await this.isOwnAis(data.fields))) {
+                return;
+            }
+
             this.signalKServer?.onPGN(data);
 
             if (PGNS_WITHOUT_STATES.has(data.pgn)) {
@@ -1310,7 +1501,7 @@ export class NmeaAdapter extends Adapter {
                 if (fields.userId) {
                     // AIS PGNs also carry Latitude/Longitude — route them to the AIS handler first.
                     await this.processAisData(data);
-                } else if (fields.windSpeed && fields.windAngle) {
+                } else if (typeof fields.windSpeed === 'number' && typeof fields.windAngle === 'number') {
                     await this.processWindEvent(data);
                 } else if (fields.longitude && fields.latitude) {
                     await this.processPositionEvent(data);
@@ -1412,6 +1603,15 @@ export class NmeaAdapter extends Adapter {
             await this.fusion.start();
         }
 
+        await this.startSubstitutes();
+
+        this.ownShip = new OwnShip(this.config);
+        await this.publishOwnShip();
+        if (this.ownShipInfo.mmsi) {
+            this.ownAisRemoved.add(this.ownShipInfo.mmsi);
+            await this.removeAis(this.ownShipInfo.mmsi);
+        }
+
         this.nmeaDriver?.start();
 
         // Anchor-alarm watcher — creates `anchorAlarm.*` states (isActive/isAlarm/alarmRadius/
@@ -1487,6 +1687,7 @@ export class NmeaAdapter extends Adapter {
                 writePgn: (pgn: WritePgnData) => this.nmeaDriver?.write(pgn),
                 simulateAddress: this.config.simulateAddress,
             });
+            this.signalKServer.setOwnShip(this.ownShip.info);
             this.signalKServer.start(port);
         }
     }
@@ -1847,6 +2048,7 @@ export class NmeaAdapter extends Adapter {
                 }
             }
         }
+        this.substitutes?.onSource(id, state);
         this.autoPilot?.onStateChange(id, state);
         await this.fusion?.onStateChange(id, state);
         await this.anchorAlarm?.onStateChange(id, state);
@@ -1989,6 +2191,25 @@ export class NmeaAdapter extends Adapter {
                 }
                 break;
 
+            case 'getHealth':
+                // admin asks during its check of the system health (common.supportedMessages.health)
+                if (obj.callback) {
+                    void readHealthInput(this, {
+                        config: this.config,
+                        anchorAlarm: this.anchorAlarm,
+                        substitutes: this.substitutes,
+                        // else admin reports the connection, and every value has failed
+                        substitutions: this.connectedInterval ? this.substitutions : [],
+                    })
+                        .then(healthFindings)
+                        .catch(e => {
+                            this.log.warn(`Cannot check the health: ${e?.message ?? e}`);
+                            return [];
+                        })
+                        .then(findings => this.sendTo(obj.from, obj.command, findings, obj.callback));
+                }
+                break;
+
             default:
                 this.log.warn(`Unknown command: ${obj.command}`);
                 break;
@@ -2018,6 +2239,11 @@ export class NmeaAdapter extends Adapter {
             this.addressClaim = null;
             this.simulateAddressClaim?.stop();
             this.simulateAddressClaim = null;
+            if (this.substituteInterval) {
+                this.clearInterval(this.substituteInterval);
+                this.substituteInterval = null;
+            }
+            this.substitutes = null;
             this.anchorAlarm = null;
             this.anchorTracker?.stop();
             this.anchorTracker = null;

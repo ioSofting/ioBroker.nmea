@@ -7,6 +7,7 @@
  * settings restarts the adapter. So the list is built once per language.
  */
 import type { NmeaConfig } from '../types';
+import { SUBSTITUTE_NAMES } from './substitutes';
 
 // The contract of js-controller (`StateUsagesRequest`, `StateUsagesAnswer`, `StateUsage` in objects.d.ts). The
 // published @iobroker/types may not have it yet, so it is repeated here.
@@ -101,6 +102,19 @@ const WORDS = {
         uk: 'Стан допоміжної позиції',
         'zh-cn': '辅助位置状态',
     },
+    'Substitute values': {
+        en: 'Substitute values',
+        de: 'Ersatzwerte',
+        ru: 'Замещающие значения',
+        pt: 'Valores de substituição',
+        nl: 'Vervangende waarden',
+        fr: 'Valeurs de remplacement',
+        it: 'Valori sostitutivi',
+        es: 'Valores de sustitución',
+        pl: 'Wartości zastępcze',
+        uk: 'Замісні значення',
+        'zh-cn': '替代值',
+    },
     'Chain length state': {
         en: 'Chain length state',
         de: 'State der Kettenlänge',
@@ -144,6 +158,8 @@ export interface CollectOptions {
  *   humidity, pressure or tank level; not active while the simulation is switched off
  * - the auxiliary position of the anchor alarm (`auxPosition`): read, and every change is checked against the alarm
  *   radius (trigger)
+ * - the sources of the substitute values (`substitute[].oid`): read, used while the bus does not deliver the value; not
+ *   active while the substitute values are switched off
  * - the chain length of the anchor tracker (`chainLength`): read, its change records the drop and the bottom position
  *   (trigger), and it is set to 0 when the boat moves faster than 1 kn with the chain out (write)
  *
@@ -181,6 +197,18 @@ export function collectStateUsages(options: CollectOptions): StateUsage[] {
             !!config.simulationEnabled,
         );
     });
+
+    for (const row of Array.isArray(config.substitute) ? config.substitute : []) {
+        const names: ioBroker.Translated | undefined = SUBSTITUTE_NAMES[row?.type];
+        if (names) {
+            add(
+                row.oid,
+                ['read'],
+                [translate('Substitute values', lang), (lang && names[lang]) || names.en],
+                !!config.substituteEnabled,
+            );
+        }
+    }
 
     add(
         config.auxPosition,

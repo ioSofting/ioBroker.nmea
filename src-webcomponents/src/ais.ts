@@ -62,6 +62,50 @@ export interface AisDetails {
     length?: number;
     /** meters */
     beam?: number;
+    /** Where the antenna is, meters from the bow and from the starboard side */
+    fromBow?: number;
+    fromStarboard?: number;
+}
+
+/** What a ship looks like */
+export type ShipKind =
+    | 'sail'
+    | 'sailCat'
+    | 'motor'
+    | 'motorCat'
+    | 'ferry'
+    | 'fast'
+    | 'cargo'
+    | 'tanker'
+    | 'fishing'
+    | 'work'
+    | 'other';
+
+/** The kinds by the beginning of the type (`SHIP_TYPE` of canboat) */
+const SHIP_KINDS: [RegExp, ShipKind][] = [
+    [/^sailing/i, 'sail'],
+    [/^pleasure/i, 'motor'],
+    [/^passenger/i, 'ferry'],
+    [/^(high speed|wing in ground)/i, 'fast'],
+    [/^cargo/i, 'cargo'],
+    [/^tanker/i, 'tanker'],
+    [/^fishing/i, 'fishing'],
+    [/^(towing|tug|engaged in|pilot|sar$|port tender|anti-pollution|law|medical)/i, 'work'],
+];
+
+/**
+ * What a ship looks like. AIS knows no catamarans, but no other yacht is about half as wide as long
+ *
+ * @param details the type and the size of the ship
+ */
+export function getShipKind(details: AisDetails): ShipKind {
+    const { type = '', length = 0, beam = 0 } = details;
+    const kind = SHIP_KINDS.find(([pattern]) => pattern.test(type))?.[1] ?? 'other';
+    const isCatamaran = length >= 8 && length <= 40 && beam >= length * 0.45;
+    if (isCatamaran && kind === 'sail') {
+        return 'sailCat';
+    }
+    return isCatamaran && kind === 'motor' ? 'motorCat' : kind;
 }
 
 /** A hue per MMSI: neighbouring numbers land far apart on the color wheel */
@@ -232,6 +276,14 @@ export class AisTargets {
         const beam = numOf(fields.beam);
         details.length = length > 0 ? length : details.length;
         details.beam = beam > 0 ? beam : details.beam;
+        const fromBow = numOf(fields.positionReferenceFromBow);
+        const fromStarboard = numOf(fields.positionReferenceFromStarboard);
+        if (fromBow > 0) {
+            details.fromBow = fromBow;
+        }
+        if (fromStarboard > 0) {
+            details.fromStarboard = fromStarboard;
+        }
         this.details.set(mmsi, details);
     }
 }

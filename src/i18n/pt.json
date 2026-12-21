@@ -4,5 +4,8 @@
   "Anchor dropped at %s, %s. Depth: %s m.": "Âncora lançada em %s, %s. Profundidade: %s m.",
   "Anchor likely reached bottom at %s, %s. Chain: %s m, Depth: %s m.": "A âncora provavelmente atingiu o fundo em %s, %s. Corrente: %s m, Profundidade: %s m.",
   "Anchor recovered / inactive.": "Âncora recuperada/inativa.",
-  "pressureAlarm": "A pressão está caindo em %s mbar em %s"
+  "pressureAlarm": "A pressão está caindo em %s mbar em %s",
+  "Substitute values": "Valores de substituição",
+  "Substitute values are used": "São usados valores de substituição",
+  "Values that the bus does not deliver": "Valores que o barramento não fornece"
 }

@@ -238,6 +238,8 @@ interface DialProps {
     speed: (kn: number | null) => string;
     /** Unique per element: the ids of the gradients */
     uid: string;
+    /** `≈` for a value whose sensor failed, by the ID of its state without the instance */
+    mark: (id: string) => string;
     /** The time of the drawing: the age of the samples of the heat map */
     now: number;
 }
@@ -686,13 +688,14 @@ function WindDial(props: DialProps): JSX.Element {
                 fontWeight={700}
                 fill={COLORS.contrast}
             >
+                <tspan fontSize={60}>{props.mark('vesselHeading.headingTrue')}</tspan>
                 {heading !== null ? `${Math.round(normDeg(heading))}°` : '---°'}
             </text>
 
             <Corner
                 x={95}
                 y={60}
-                name="AWS"
+                name={`${props.mark('windData.windSpeedApparent')}AWS`}
                 value={props.speed(values.aws)}
                 unit={props.unit}
                 color="c-orange"
@@ -700,7 +703,7 @@ function WindDial(props: DialProps): JSX.Element {
             <Corner
                 x={905}
                 y={60}
-                name="TWS"
+                name={`${props.mark('windData.windSpeedTrue')}TWS`}
                 value={props.speed(values.tws)}
                 unit={props.unit}
                 color="c-yellow"
@@ -708,7 +711,7 @@ function WindDial(props: DialProps): JSX.Element {
             <Corner
                 x={95}
                 y={825}
-                name="STW"
+                name={`${props.mark('speed.speedWaterReferenced')}STW`}
                 value={props.speed(values.stw)}
                 unit={props.unit}
                 color="c-blue"
@@ -716,7 +719,7 @@ function WindDial(props: DialProps): JSX.Element {
             <Corner
                 x={905}
                 y={825}
-                name="SOG"
+                name={`${props.mark('cogSogRapidUpdate.sog')}SOG`}
                 value={props.speed(values.sog)}
                 unit={props.unit}
                 color="c-pink"
@@ -785,6 +788,11 @@ class NmeaWindElement extends NmeaElement<WindSettings> {
         this.#history = history;
     }
 
+    /** Before a value whose sensor failed */
+    #mark(id: string): string {
+        return this.isSubstitute(id) ? '≈' : '';
+    }
+
     /** The unit of the speeds as shown */
     get #unit(): string {
         const unit = this.settings.speedUnit || 'knots';
@@ -842,6 +850,7 @@ class NmeaWindElement extends NmeaElement<WindSettings> {
                     unit={this.#unit}
                     speed={this.#speed}
                     uid={this.#uid}
+                    mark={id => this.#mark(`${settings.instance}.${id}`)}
                     now={Date.now()}
                 />
             </div>
@@ -879,17 +888,26 @@ class NmeaWindElement extends NmeaElement<WindSettings> {
                 <div className="bar">
                     <div className="orange">
                         <div className="label">AWS</div>
-                        <div className="value">{this.#speed(values.aws)}</div>
+                        <div className="value">
+                            {this.#mark(`${instance}.windData.windSpeedApparent`)}
+                            {this.#speed(values.aws)}
+                        </div>
                         <div className="unit">{this.#unit}</div>
                     </div>
                     <div>
                         <div className="label secondary">HDG</div>
-                        <div className="value">{pad3(values.heading)}°</div>
+                        <div className="value">
+                            {this.#mark(`${instance}.vesselHeading.headingTrue`)}
+                            {pad3(values.heading)}°
+                        </div>
                         <div className="unit">&nbsp;</div>
                     </div>
                     <div className="yellow">
                         <div className="label">TWS</div>
-                        <div className="value">{this.#speed(values.tws)}</div>
+                        <div className="value">
+                            {this.#mark(`${instance}.windData.windSpeedTrue`)}
+                            {this.#speed(values.tws)}
+                        </div>
                         <div className="unit">{this.#unit}</div>
                     </div>
                 </div>

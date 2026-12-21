@@ -4,5 +4,8 @@
   "Anchor dropped at %s, %s. Depth: %s m.": "Kotwica rzucona w %s, %s. Głębokość: %s m.",
   "Anchor likely reached bottom at %s, %s. Chain: %s m, Depth: %s m.": "Kotwica prawdopodobnie osiągnęła dno w %s, %s. Łańcuch: %s m, Głębokość: %s m.",
   "Anchor recovered / inactive.": "Kotwica odzyskana / nieaktywna.",
-  "pressureAlarm": "Ciśnienie spada o %s mbar w %s"
+  "pressureAlarm": "Ciśnienie spada o %s mbar w %s",
+  "Substitute values": "Wartości zastępcze",
+  "Substitute values are used": "Używane są wartości zastępcze",
+  "Values that the bus does not deliver": "Wartości, których magistrala nie dostarcza"
 }

@@ -317,6 +317,108 @@ export function labelDistance(width: number, height: number, deg: number): numbe
     return Math.min(sin ? width / 2 / sin : Infinity, cos ? height / 2 / cos : Infinity);
 }
 
+/** A rectangle on the screen */
+export interface Box {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+/** A name that belongs to a point of the chart */
+export interface ChartLabel {
+    x: number;
+    y: number;
+    /** Width of the text, px */
+    width: number;
+    /** It is always shown, if need be over others: a ship that comes too close */
+    always?: boolean;
+    /** The place it had until now (index of {@link LABEL_PLACES}): it stays there as long as it fits */
+    place?: number;
+}
+
+/** Height of a name, px */
+export const LABEL_HEIGHT = 14;
+
+/** Where a name can stand around its point, the best place first: `x` of its end next to the point, `y` of its top */
+export const LABEL_PLACES: { x: number; y: number; anchor: 'start' | 'middle' | 'end' }[] = [
+    { x: 17, y: 3, anchor: 'start' },
+    { x: 17, y: -17, anchor: 'start' },
+    { x: -17, y: 3, anchor: 'end' },
+    { x: -17, y: -17, anchor: 'end' },
+    { x: 0, y: 16, anchor: 'middle' },
+    { x: 0, y: -30, anchor: 'middle' },
+];
+
+/** About how wide a text is in a sans serif font, px; rather too wide than too narrow */
+export function textWidth(text: string, fontSize: number): number {
+    let width = 0;
+    for (const char of text) {
+        if (/[\u1100-\uffff]/.test(char)) {
+            width += 1;
+        } else if (/[\sIijl1.,:;'|!-]/.test(char)) {
+            width += 0.36;
+        } else {
+            width += /[a-z]/.test(char) ? 0.57 : 0.71;
+        }
+    }
+    return width * fontSize;
+}
+
+function overlaps(a: Box, b: Box): boolean {
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/**
+ * Finds a place for the names on the chart, so that they cover neither each other nor a symbol. A name that finds
+ * none is left out.
+ *
+ * @param labels the names, the most important one first
+ * @param symbols what must not be covered
+ * @param view the size of the chart: a name does not stick out of it
+ * @param view.w its width, px
+ * @param view.h its height, px
+ * @param max at most so many names, besides those that are always shown
+ * @returns the index of {@link LABEL_PLACES} for every name, null if it is left out
+ */
+export function placeLabels(
+    labels: ChartLabel[],
+    symbols: Box[],
+    view: { w: number; h: number },
+    max = Infinity,
+): (number | null)[] {
+    const placed: Box[] = [];
+    return labels.map(label => {
+        if (!label.always && placed.length >= max) {
+            return null;
+        }
+        const boxes = LABEL_PLACES.map(({ x, y, anchor }) => ({
+            x: label.x + x - (anchor === 'start' ? 0 : anchor === 'end' ? label.width : label.width / 2),
+            y: label.y + y,
+            w: label.width,
+            h: LABEL_HEIGHT,
+        }));
+        const order = [...boxes.keys()];
+        if (label.place !== undefined && boxes[label.place]) {
+            order.unshift(label.place);
+        }
+        const inView = order.filter(i => {
+            const box = boxes[i];
+            return box.x >= 0 && box.y >= 0 && box.x + box.w <= view.w && box.y + box.h <= view.h;
+        });
+        const readable = inView.filter(i => !placed.some(box => overlaps(boxes[i], box)));
+        let place = readable.find(i => !symbols.some(box => overlaps(boxes[i], box))) ?? null;
+        if (place === null && label.always) {
+            // rather over a symbol than over another name, and rather anywhere than not at all
+            place = readable[0] ?? inView[0] ?? 0;
+        }
+        if (place !== null) {
+            placed.push(boxes[place]);
+        }
+        return place;
+    });
+}
+
 /** A coordinate as on a sea chart: degrees and minutes, `54°24.350' N` */
 export function formatCoordinate(val: number, axis: 'lat' | 'lon', comma: boolean): string {
     const letter = axis === 'lat' ? (val < 0 ? 'S' : 'N') : val < 0 ? 'W' : 'E';

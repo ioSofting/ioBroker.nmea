@@ -63,6 +63,19 @@ export interface SimulateItem {
     capacity?: number;
 }
 
+/** A value that can be replaced by the value of another state if the bus does not deliver it. */
+export type SubstituteType = 'windSpeed' | 'windDirection' | 'heading' | 'cog' | 'sog' | 'stw' | 'depth' | 'position';
+
+export interface SubstituteItem {
+    type: SubstituteType;
+    /** ioBroker state ID whose value replaces the one of the bus. */
+    oid: string;
+    /** Unit of the value; empty: `common.unit` of the state. */
+    unit?: string;
+    /** An older value of the source is not used, minutes; empty: 120 for the wind, 5 for the others. */
+    maxAge?: number | string;
+}
+
 export interface NmeaConfig extends ioBroker.AdapterConfig {
     serialPort: string;
     type: 'ngt1' | 'picanm' | 'ydwg';
@@ -103,6 +116,20 @@ export interface NmeaConfig extends ioBroker.AdapterConfig {
      * Empty / "0" / unset ⇒ notifications disabled.
      */
     notificationInstance?: string;
+
+    /** Name of the boat; empty: from the own AIS transponder */
+    boatName?: string;
+    /** MMSI of the boat: its own AIS messages are ignored; empty: from the own AIS transponder */
+    ownMmsi?: string;
+    /** Call sign of the boat; empty: from the own AIS transponder */
+    ownCallSign?: string;
+
+    /** Replace the values that the bus does not deliver (failed sensor, no connection to the gateway) */
+    substituteEnabled?: boolean;
+    /** A value counts as failed after so many seconds */
+    substituteTimeout?: number | string;
+    /** Where the substitutes come from: per value the first source with a current value is used */
+    substitute?: SubstituteItem[];
 
     // ── NMEA-2000 Address Claim / device announcement ───────────────────────────────────
     // When true, the adapter periodically broadcasts ISO Address Claim (PGN 60928), Product

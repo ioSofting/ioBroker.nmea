@@ -31,8 +31,17 @@ import type { I18n } from '@iobroker/adapter-core';
 import type { NmeaConfig } from '../types';
 import { haversine } from './anchorTracker';
 
-/** Accept "lat;lon" / "lat,lon" strings, JSON `{lat, lon}` objects, or `[lat, lon]` arrays. */
-function parseLatLon(val: unknown): { lat: number; lon: number } | null {
+export interface LatLon {
+    lat: number;
+    lon: number;
+}
+
+/**
+ * Accept "lat;lon" / "lat,lon" strings, JSON `{lat, lon}` objects, or `[lat, lon]` arrays.
+ *
+ * @param val the value of the state
+ */
+export function parseLatLon(val: unknown): LatLon | null {
     if (val == null) {
         return null;
     }
@@ -86,9 +95,11 @@ export class AnchorAlarm {
     /** Translator. Pass the I18n singleton from `@iobroker/adapter-core` after `I18n.init()`. */
     private readonly i18n: typeof I18n;
     /** Configured aux-position foreign state, or null when we should use NMEA. */
-    private readonly auxPositionStateId: string | null;
+    readonly auxPositionStateId: string | null;
     /** Configured notification target instance (e.g. "telegram.0"), or null when disabled. */
-    private readonly notificationInstance: string | null;
+    readonly notificationInstance: string | null;
+    /** The last position of the bus, also if the alarm uses the aux position: the system health compares the two */
+    nmeaPosition: (LatLon & { ts: number }) | null = null;
 
     private active = false;
     private alarmRadius: number | null = null;
@@ -187,10 +198,19 @@ export class AnchorAlarm {
      * and mixing both would make the alarm fire on whichever stream lags.
      */
     onNmeaPosition(lat: number, lon: number): void {
-        if (this.auxPositionStateId) {
+        if (!isFinite(lat) || !isFinite(lon)) {
             return;
         }
-        if (!isFinite(lat) || !isFinite(lon)) {
+        this.nmeaPosition = { lat, lon, ts: Date.now() };
+        this.onPosition(lat, lon);
+    }
+
+    /**
+     * A position of the boat that does not come from the aux-position state: the one of the bus or, if that failed,
+     * its substitute.
+     */
+    onPosition(lat: number, lon: number): void {
+        if (this.auxPositionStateId) {
             return;
         }
         this.boatLat = lat;

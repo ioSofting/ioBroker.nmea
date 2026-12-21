@@ -17,6 +17,8 @@ import { BASE_STYLES } from './styles';
 
 /** The object with the decimal separator and the default history instance */
 export const SYSTEM_CONFIG = 'system.config';
+/** Quality of a state: substitute value of an instance */
+const Q_SUBSTITUTE = 0x40;
 
 export interface ElementDialogOptions {
     title: string;
@@ -125,6 +127,11 @@ export abstract class NmeaElement<TSettings extends WebComponentSettings> extend
         }
         const n = typeof val === 'string' ? parseFloat(val.replace(',', '.')) : Number(val);
         return Number.isFinite(n) ? n : null;
+    }
+
+    /** True if nmea calculated the value or took it from another source, because its sensor delivers nothing */
+    protected isSubstitute(id: string): boolean {
+        return this.states[id]?.q === Q_SUBSTITUTE;
     }
 
     /** What the box shows; called after every change */

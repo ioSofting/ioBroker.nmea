@@ -129,13 +129,14 @@ export type ChartPlotterSettings = InstanceSettings & {
     cpaNm?: number;
     tcpaMinutes?: number;
     vectorMinutes?: number;
-    ownMmsi?: string;
     /** 0: no track */
     trackHours?: number;
     showRings?: boolean;
     /** The arrow of the true wind at the boat */
     showWind?: boolean;
     showInstruments?: boolean;
+    /** Only the most important instruments, until the button beside the name is pressed */
+    compact?: boolean;
     courseUp?: boolean;
     night?: boolean;
 };

@@ -35,7 +35,10 @@ export const DANGER = '#E5261F';
 
 /** The colors of the wind, as in the wind instrument */
 export const TRUE_WIND = '#FFDF00';
-export const APPARENT_WIND = '#FF9100';
+/** Marks a value whose sensor failed */
+export const SUBSTITUTE = '#FFB454';
+/** The wind beside the chart */
+const WIND_HAND = '#FFCB54';
 
 export const CSS = `
 .plotter {
@@ -182,6 +185,7 @@ button.tool:focus-visible,
     text-align: center;
 }
 .alarms div.quiet { background: rgba(11, 18, 24, 0.86); }
+.alarms div.quiet.substitute { color: ${SUBSTITUTE}; font-size: 12px; padding: 4px 10px; }
 
 .card {
     position: absolute;
@@ -244,58 +248,198 @@ button.tool:focus-visible,
 
 .panel {
     flex: none;
-    /* not wider than its cells fit into the height */
-    width: clamp(168px, min(25cqw, 37cqh), 420px);
+    /* not wider than its values fit into the height */
+    width: clamp(168px, min(25cqw, 36.5cqh), 420px);
     box-sizing: border-box;
     container-type: inline-size;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: #2A3A47 transparent;
-    background: #0B1218;
+    background: linear-gradient(170deg, #14293B 0%, #0D1D2C 45%, #091623 72%);
 }
-.values { display: grid; grid-template-columns: 1fr 1fr; }
-.cell { padding: 3.5cqi 5cqi; border-bottom: 1px solid #1E2C37; min-width: 0; }
-.cell.wide { grid-column: 1 / -1; }
-.cell .name {
-    font-size: max(11px, 5cqi);
-    color: #93A7B8;
+.values {
+    /* everything in the panel is as large as its width allows */
+    --u: 1cqi;
+    box-sizing: border-box;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: calc(var(--u) * 4.5);
+    padding: calc(var(--u) * 5.6) calc(var(--u) * 6.2);
+    color: #F4F9FF;
+    font-variant-numeric: tabular-nums;
+}
+.values svg { display: block; flex: none; }
+.values header { display: flex; align-items: center; gap: calc(var(--u) * 2); }
+.values header svg { width: calc(var(--u) * 7); height: calc(var(--u) * 7); fill: #60D9EF; }
+.values h2, .values h3 {
+    margin: 0;
+    font-size: max(12px, calc(var(--u) * 4.7));
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.values h2 { flex: 1; }
+.values header button {
+    flex: none;
+    min-height: max(28px, calc(var(--u) * 9.6));
+    padding: 0 calc(var(--u) * 3.2);
+    border: 1px solid #385266;
+    border-radius: 99px;
+    background: #203649;
+    color: #DCEBF6;
+    font: inherit;
+    font-size: max(11px, calc(var(--u) * 3.6));
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+}
+.values header button:hover { background: #2B465C; }
+.values header button:focus-visible { outline: 2px solid #5AA2FF; outline-offset: 2px; }
+
+.cell { min-width: 0; }
+.cell .name, .position span {
+    font-size: max(11px, calc(var(--u) * 4.1));
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #AFC5D6;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 .cell .num {
-    font-size: 13cqi;
-    font-weight: 600;
-    line-height: 1.1;
+    font-size: calc(var(--u) * 13.6);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-variant-numeric: tabular-nums;
 }
-.cell .num small { font-size: 0.45em; font-weight: 400; color: #93A7B8; margin-left: 0.25em; }
-.cell.long .num { font-size: 10cqi; line-height: 1.25; }
-.cell.depth .num { font-size: 24cqi; }
-.cell.bad { background: ${DANGER}; }
-.cell.bad .name, .cell.bad .num small { color: #fff; }
-.cell .sub { font-size: max(11px, 5cqi); color: #93A7B8; font-variant-numeric: tabular-nums; }
-.spark { width: 100%; height: 13cqi; margin-top: 4px; }
-.wind { display: flex; align-items: center; gap: 5cqi; }
-.wind > svg { flex: none; width: 46cqi; height: 46cqi; }
-.wind .num { font-size: 12cqi; }
+.cell .num small {
+    font-size: max(11px, calc(var(--u) * 4.9));
+    font-weight: 400;
+    letter-spacing: 0;
+    color: #AFC5D6;
+    margin-left: calc(var(--u) * 3);
+}
+.values .substitute { color: ${SUBSTITUTE}; margin-right: 0.12em; }
+
+.depth {
+    box-sizing: border-box;
+    min-height: calc(var(--u) * 26.3);
+    display: flex;
+    align-items: center;
+    gap: calc(var(--u) * 4);
+    padding: calc(var(--u) * 3) calc(var(--u) * 4.5);
+    border-radius: calc(var(--u) * 2.7);
+    background: #1A3143;
+}
+.depth .num { font-size: calc(var(--u) * 15); }
+.depth .none .num { font-size: calc(var(--u) * 10); }
+.depth > span { flex: 1; text-align: right; font-size: max(11px, calc(var(--u) * 4.4)); font-weight: 500; color: #CAD9E5; }
+.depth.bad { background: ${DANGER}; }
+.depth.bad .name, .depth.bad small { color: #fff; }
+.values .spark { flex: 1; min-width: 0; height: calc(var(--u) * 17); }
+
+/* two values with a line between them */
+.pair { display: grid; grid-template-columns: 1fr 1fr; }
+.pair .cell + .cell { border-left: 1px solid #344858; padding-left: calc(var(--u) * 4.7); }
+/* a line above */
+.wind, .route, .position { border-top: 1px solid #314456; padding-top: calc(var(--u) * 5.5); }
+.head {
+    display: flex;
+    align-items: baseline;
+    gap: calc(var(--u) * 2.4);
+    font-size: max(11px, calc(var(--u) * 4.5));
+    color: #C0D0DE;
+    white-space: nowrap;
+}
+.head h3 { flex: 1; color: #F4F9FF; }
+.dial {
+    width: calc(var(--u) * 70.8);
+    height: calc(var(--u) * 70.8);
+    margin: calc(var(--u) * 4) auto calc(var(--u) * 5);
+}
+.dial .face { fill: #091521; stroke: #304758; stroke-width: 3; }
+.dial .port, .dial .starboard { fill: none; stroke: #FF6B62; stroke-width: 5; }
+.dial .starboard { stroke: #43D9A0; }
+.dial .tick { stroke: #7E97A9; stroke-width: 1.4; }
+.dial .tick.big { stroke: #A9C0D0; stroke-width: 3.4; }
+.dial text { font-size: 15px; font-weight: 600; fill: #BDD2DF; text-anchor: middle; }
+.dial .hull { fill: #20394D; stroke: #CFDFEB; stroke-width: 2.6; stroke-linejoin: round; }
+.dial .deck { fill: none; stroke: #668498; stroke-width: 1.6; }
+.hand { fill: ${WIND_HAND}; stroke: ${WIND_HAND}; stroke-width: 2; stroke-linejoin: round; }
+/* the apparent wind is hollow */
+.hand.apparent { fill: #091521; }
+.wind .cell .name { color: ${WIND_HAND}; }
+.wind .cell .num { font-size: calc(var(--u) * 11.8); }
+.key { display: inline-block !important; width: 0.6em; height: 0.8em; margin-left: 0.35em; }
+.key .hand { stroke-width: 4; }
+
+.route .num { font-size: calc(var(--u) * 9); }
+.route .target { margin-bottom: calc(var(--u) * 2.5); }
+.route .target .num { overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
+.route .pair + .pair { margin-top: calc(var(--u) * 2.5); }
+.position { display: flex; align-items: center; gap: calc(var(--u) * 4.2); }
+.position svg { width: calc(var(--u) * 7); height: calc(var(--u) * 7); fill: none; stroke: #60D9EF; stroke-width: 1.8; }
+.position div {
+    flex: 1;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: max(11px, calc(var(--u) * 5.2));
+    line-height: 1.45;
+    white-space: nowrap;
+    color: #DCEBF6;
+}
+
+/* with a route the dial makes room for it */
+.routed { gap: calc(var(--u) * 3); padding-block: calc(var(--u) * 4); }
+.routed .depth { min-height: 0; padding-block: calc(var(--u) * 1.5); }
+.routed .wind, .routed .route, .routed .position { padding-top: calc(var(--u) * 3); }
+.routed .wind, .half .wind { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: calc(var(--u) * 5); }
+.routed .head { grid-column: 1 / -1; }
+.routed .dial { width: calc(var(--u) * 45); height: calc(var(--u) * 45); margin: calc(var(--u) * 1.5) 0 0; }
+.routed .wind .pair { grid-template-columns: 1fr; gap: calc(var(--u) * 2); }
+.routed .wind .pair .cell + .cell { border: 0; padding: 0; }
+
+/* only what matters most, in one column */
+.compact .panel { width: clamp(132px, min(14cqw, 26cqh), 230px); }
+.compact .values { --u: 1.75cqi; }
+.compact .extra, .compact .dial, .compact .spark, .compact h2, .compact .head { display: none; }
+.compact header { justify-content: space-between; }
+.compact .depth { flex-wrap: wrap; }
+.compact .depth > span { text-align: left; }
+.compact .pair, .compact .wind { grid-template-columns: 1fr; gap: calc(var(--u) * 4); }
+.compact .pair .cell + .cell { border-left: 0; padding-left: 0; }
 
 /* higher than wide, e.g. a phone: the instruments below the chart */
 @container (max-aspect-ratio: 1/1) {
     .plotter { flex-direction: column; }
-    .panel { width: 100%; max-height: 42cqh; }
-    .values { grid-template-columns: repeat(4, 1fr); grid-auto-flow: dense; }
-    .cell { padding: 6px 10px; }
-    .cell.wide { grid-column: span 2; }
-    .cell.tall { grid-row: span 2; }
-    .cell .name, .cell .sub { font-size: max(11px, 1.9cqi); }
-    .cell .num, .cell.long .num, .wind .num { font-size: clamp(16px, 4.4cqi, 34px); }
-    .cell.depth .num { font-size: clamp(26px, 8cqi, 58px); }
-    .spark { height: 30px; }
-    .wind > svg { width: clamp(72px, 19cqi, 150px); height: clamp(72px, 19cqi, 150px); }
+    .panel, .compact .panel { width: 100%; max-height: 42cqh; }
+    .values, .compact .values {
+        --u: min(0.5cqi, 4.2px, 0.27cqh);
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-flow: dense;
+        align-content: start;
+        align-items: start;
+        gap: calc(var(--u) * 6);
+        padding: calc(var(--u) * 6);
+    }
+    .values header { display: none; }
+    .values .wind { grid-row: span 2; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: calc(var(--u) * 4); }
+    .values .head { grid-column: 1 / -1; }
+    .values .dial { width: calc(var(--u) * 42); height: calc(var(--u) * 42); margin: calc(var(--u) * 2) 0 0; }
+    .cell .num small { margin-left: calc(var(--u) * 1.8); }
+    .values .wind .pair { grid-template-columns: 1fr; gap: calc(var(--u) * 2); }
+    .values .wind .pair .cell + .cell { border: 0; padding: 0; }
+    .values .wind, .values .route, .values .position { border-top: 0; padding-top: 0; }
+    .compact .pair { grid-template-columns: 1fr 1fr; gap: 0; }
+    .position { flex-wrap: wrap; }
+    .position span { display: none; }
 }
 /* the copyright takes three lines */
 @container (max-width: 480px) {
@@ -303,7 +447,9 @@ button.tool:focus-visible,
 }
 /* a small tile: only what matters most; the copyright of the maps is in the menu of the layers */
 @container ((max-width: 420px) and (max-height: 500px)) or (max-height: 300px) {
-    .cell.extra, .spark, .copyright .long, .rose, .tool.night { display: none; }
+    .extra, .values header, .values .spark, .values .dial, .head, .copyright .long, .rose, .tool.night { display: none; }
+    .values .wind { display: block; }
+    .values .wind .pair { grid-template-columns: 1fr 1fr; }
     .alarms { left: 10px; right: 54px; }
     .alarms div { font-size: 12px; padding: 4px 8px; }
     .copyright { max-width: none; }
@@ -317,6 +463,7 @@ button.tool:focus-visible,
 
 /** Material Design icons */
 export const ICONS = {
+    boat: 'M11 3 4 15h7V3zm2 1v11h7L13 4zM3 17l1.5 3h15l1.5-3H3z',
     plus: 'M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z',
     minus: 'M19,13H5V11H19V13Z',
     center: 'M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M3.05,13H1V11H3.05C3.5,6.83 6.83,3.5 11,3.05V1H13V3.05C17.17,3.5 20.5,6.83 20.95,11H23V13H20.95C20.5,17.17 17.17,20.5 13,20.95V23H11V20.95C6.83,20.5 3.5,17.17 3.05,13M12,5A7,7 0 0,0 5,12A7,7 0 0,0 12,19A7,7 0 0,0 19,12A7,7 0 0,0 12,5Z',

@@ -4,6 +4,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import type { PGN } from '@canboat/ts-pgns';
 
 import type { NmeaConfig, WritePgnData } from '../types';
+import type { OwnShipInfo } from './ownShip';
 import { registerUsedResource } from './usedResources';
 
 interface DeltaValue {
@@ -634,6 +635,23 @@ export class SignalKServer {
         this.wss = null;
         this.httpServer?.close();
         this.httpServer = null;
+    }
+
+    /**
+     * Who this boat is: plain values in the full data model, without source and time
+     *
+     * @param info name, MMSI and call sign; empty: unknown
+     */
+    setOwnShip(info: OwnShipInfo): void {
+        const self = this.tree.vessels.self;
+        for (const key of ['name', 'mmsi'] as const) {
+            if (info[key]) {
+                self[key] = info[key];
+            }
+        }
+        if (info.callSign) {
+            self.communication = { ...self.communication, callsignVhf: info.callSign };
+        }
     }
 
     onPGN(pgn: PGN): void {

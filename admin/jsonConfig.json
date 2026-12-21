@@ -225,6 +225,46 @@
                     "sm": 12,
                     "md": 6,
                     "lg": 4
+                },
+                "_boat": {
+                    "newLine": true,
+                    "type": "header",
+                    "text": "Boat",
+                    "size": 4,
+                    "sm": 12
+                },
+                "boatName": {
+                    "label": "Name of the boat",
+                    "type": "text",
+                    "maxLength": 40,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4
+                },
+                "ownMmsi": {
+                    "label": "MMSI",
+                    "type": "text",
+                    "maxLength": 9,
+                    "validator": "!data.ownMmsi || /^\\d{9}$/.test(data.ownMmsi)",
+                    "validatorErrorText": "9 digits",
+                    "validatorNoSaveOnError": true,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4
+                },
+                "ownCallSign": {
+                    "label": "Call sign",
+                    "type": "text",
+                    "maxLength": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4
+                },
+                "_boatHelp": {
+                    "newLine": true,
+                    "type": "staticText",
+                    "text": "own_ship_help",
+                    "sm": 12
                 }
             }
         },
@@ -392,6 +432,154 @@
                     "name": "ConfigCustomNmeaSet/Components/SimulateTableComponent",
                     "bundlerType": "module",
                     "type": "custom"
+                }
+            }
+        },
+        "substitutes": {
+            "type": "panel",
+            "label": "Substitute values",
+            "items": {
+                "_substituteHelp": {
+                    "type": "staticText",
+                    "text": "substitute_help",
+                    "sm": 12
+                },
+                "substituteEnabled": {
+                    "newLine": true,
+                    "label": "Use substitute values",
+                    "type": "checkbox",
+                    "default": false,
+                    "sm": 12
+                },
+                "substituteTimeout": {
+                    "newLine": true,
+                    "label": "Replace after",
+                    "help": "seconds without a value from the bus",
+                    "type": "number",
+                    "min": 3,
+                    "max": 3600,
+                    "default": 10,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "hidden": "!data.substituteEnabled"
+                },
+                "substitute": {
+                    "newLine": true,
+                    "type": "table",
+                    "label": "Sources of the substitute values",
+                    "help": "substitute_order",
+                    "sm": 12,
+                    "hidden": "!data.substituteEnabled",
+                    "items": [
+                        {
+                            "type": "select",
+                            "attr": "type",
+                            "title": "Value",
+                            "width": "22%",
+                            "default": "windSpeed",
+                            "options": [
+                                {
+                                    "label": "True wind speed",
+                                    "value": "windSpeed"
+                                },
+                                {
+                                    "label": "True wind direction",
+                                    "value": "windDirection"
+                                },
+                                {
+                                    "label": "Heading (true)",
+                                    "value": "heading"
+                                },
+                                {
+                                    "label": "Course over ground",
+                                    "value": "cog"
+                                },
+                                {
+                                    "label": "Speed over ground",
+                                    "value": "sog"
+                                },
+                                {
+                                    "label": "Speed through water",
+                                    "value": "stw"
+                                },
+                                {
+                                    "label": "Water depth",
+                                    "value": "depth"
+                                },
+                                {
+                                    "label": "Position",
+                                    "value": "position"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "objectId",
+                            "attr": "oid",
+                            "title": "State",
+                            "width": "44%",
+                            "default": ""
+                        },
+                        {
+                            "type": "select",
+                            "attr": "unit",
+                            "title": "Unit",
+                            "width": "16%",
+                            "default": "",
+                            "options": [
+                                {
+                                    "label": "of the state",
+                                    "value": ""
+                                },
+                                {
+                                    "label": "kn",
+                                    "value": "kn"
+                                },
+                                {
+                                    "label": "m/s",
+                                    "value": "m/s"
+                                },
+                                {
+                                    "label": "km/h",
+                                    "value": "km/h"
+                                },
+                                {
+                                    "label": "mph",
+                                    "value": "mph"
+                                },
+                                {
+                                    "label": "bft",
+                                    "value": "bft"
+                                },
+                                {
+                                    "label": "°",
+                                    "value": "°"
+                                },
+                                {
+                                    "label": "rad",
+                                    "value": "rad"
+                                },
+                                {
+                                    "label": "m",
+                                    "value": "m"
+                                },
+                                {
+                                    "label": "ft",
+                                    "value": "ft"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "number",
+                            "attr": "maxAge",
+                            "title": "Max. age (min)",
+                            "tooltip": "max_age_help",
+                            "width": "14%",
+                            "min": 1,
+                            "max": 10080,
+                            "default": ""
+                        }
+                    ]
                 }
             }
         },

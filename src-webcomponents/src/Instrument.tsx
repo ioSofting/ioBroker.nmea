@@ -202,6 +202,9 @@ class NmeaInstrumentElement extends NmeaElement<InstrumentSettings> {
             } else {
                 integer = String(val);
             }
+            if (this.isSubstitute(item.oid)) {
+                integer = `≈${integer}`;
+            }
         }
         // as large as the box: the height, or the width for the number of characters
         const chars = integer.length + decimals.length * 0.8 + unit.length * 0.45 + 0.5;
