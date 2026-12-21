@@ -9,18 +9,19 @@
  *
  * The adapter writes every AIS target as one state with the canboat fields as JSON
  * (`<instance>.aisClassAPositionReport.<MMSI>`, ...). The native widget reads all objects to find them; the
- * element asks only for the states below these channels (`getObjectViewSystem`), again every minute for new ones.
+ * element asks only for the states below these channels, again every minute for new ones (`ais.ts`).
  * The map is drawn from tiles (`MapTiles.tsx`), without Leaflet.
  */
 import type { JSX, KeyboardEvent, WheelEvent } from 'react';
 
 import { defineWebComponent } from '@iobroker/web-components/element';
 
+import { AIS_GROUPS, AisTargets, DISCOVERY_MS, findAisStates, shipColor } from './ais';
 import { type AisRadarSettings, getTag } from './constants';
 import { Hint } from './Hint';
 import { MapTiles, TILE_SOURCES } from './MapTiles';
 import { NAMES } from './names';
-import { formatNum, M_PER_NM, MS_TO_KN, normDeg, projectToMeters } from './nautic';
+import { formatNum, M_PER_NM, projectToMeters } from './nautic';
 import { NmeaElement } from './NmeaElement';
 
 const DEFAULT_RANGE_NM = 6;
@@ -28,18 +29,6 @@ const DEFAULT_VECTOR_MINUTES = 6;
 const DEFAULT_STALE_MINUTES = 10;
 const RANGE_PRESETS_NM = [1, 1.5, 2, 3, 6, 12, 24, 48];
 
-/** The channels of AIS targets with a position (`WELL_KNOWN_AIS_GROUPS` of the adapter) */
-const AIS_GROUPS = [
-    'aisClassAPositionReport',
-    'aisClassBPositionReport',
-    'aisAidsToNavigationAtonReport',
-    'aisUtcAndDateReport',
-];
-
-/** New targets are looked for this often */
-const DISCOVERY_MS = 60_000;
-const TRAIL_MAX_POINTS = 60;
-const TRAIL_MAX_AGE_MS = 30 * 60_000;
 const RAD_TO_DEG = 180 / Math.PI;
 
 const VIEWBOX = 1000;
@@ -93,47 +82,6 @@ const CSS = `
 }
 `;
 
-type AisClass = 'A' | 'B' | 'AtoN' | 'SAR' | 'Other';
-
-interface AisTarget {
-    mmsi: string;
-    lat: number;
-    lon: number;
-    /** degrees; NaN if unknown */
-    cog: number;
-    /** knots */
-    sog: number;
-    cls: AisClass;
-    name: string;
-    lastSeen: number;
-    trail: { lat: number; lon: number; ts: number }[];
-}
-
-/** A hue per MMSI: neighbouring numbers land far apart on the color wheel */
-function shipColor(mmsi: string): string {
-    let h = 0;
-    for (let i = 0; i < mmsi.length; i++) {
-        h = Math.imul(h ^ mmsi.charCodeAt(i), 2_654_435_761) | 0;
-    }
-    return `hsl(${((h % 360) + 360) % 360} 75% 62%)`;
-}
-
-function classify(id: string): AisClass {
-    if (id.includes('aisAidsToNavigation')) {
-        return 'AtoN';
-    }
-    if (id.includes('SafetyRelatedBroadcast') || id.includes('SARAircraft')) {
-        return 'SAR';
-    }
-    if (id.includes('aisClassA')) {
-        return 'A';
-    }
-    if (id.includes('aisClassB')) {
-        return 'B';
-    }
-    return 'Other';
-}
-
 /** "5 minutes ago" in the language of the system */
 function formatSeen(ts: number, now: number, lang: string): string {
     const seconds = Math.round((ts - now) / 1000);
@@ -166,12 +114,9 @@ class NmeaAisRadarElement extends NmeaElement<AisRadarSettings> {
 
     #discoveryTimer: ReturnType<typeof setInterval> | null = null;
 
-    readonly #targets = new Map<string, AisTarget>();
+    readonly #ais = new AisTargets();
 
     readonly #uid = `nmea-ais-${++uidCounter}`;
-
-    /** The time stamp of the last value taken per AIS state */
-    readonly #taken = new Map<string, number>();
 
     /** Range and orientation chosen in the dialog; null: those of the settings */
     #range: number | null = null;
@@ -222,92 +167,16 @@ class NmeaAisRadarElement extends NmeaElement<AisRadarSettings> {
         if (!socket || !instance) {
             return;
         }
-        const ids: string[] = [];
-        for (const group of AIS_GROUPS) {
-            const prefix = `${instance}.${group}.`;
-            try {
-                const objects = await socket.getObjectViewSystem('state', prefix, `${prefix}香`);
-                ids.push(...Object.keys(objects || {}));
-            } catch {
-                // no such channel
-            }
-        }
+        const ids = await findAisStates(socket, instance, AIS_GROUPS);
         if (socket !== this.socket || instance !== this.settings.instance) {
             return;
         }
-        ids.sort();
         if (instance !== this.#aisInstance || ids.join() !== this.#aisIds.join()) {
             this.#aisIds = ids;
             this.#aisInstance = instance;
             // the base class asks `getStateIds()` again when the settings are set
             const settings = this.settings;
             this.settings = settings;
-        }
-    }
-
-    /** Takes the new values of the AIS states into the targets */
-    #updateTargets(): void {
-        for (const id of this.#aisIds) {
-            const state = this.states[id];
-            if (!state?.val || this.#taken.get(id) === state.ts) {
-                continue;
-            }
-            this.#taken.set(id, state.ts);
-            // the adapter writes the fields of the PGN as JSON
-            const val: unknown = state.val;
-            let fields: Record<string, unknown>;
-            if (typeof val === 'string') {
-                try {
-                    fields = JSON.parse(val) as Record<string, unknown>;
-                } catch {
-                    continue;
-                }
-            } else if (val && typeof val === 'object') {
-                fields = val as Record<string, unknown>;
-            } else {
-                continue;
-            }
-            const userId = fields.userId;
-            const mmsi =
-                typeof userId === 'number' || typeof userId === 'string' ? String(userId) : id.split('.').pop() || '';
-            const lat = Number(fields.latitude);
-            const lon = Number(fields.longitude);
-            if (!mmsi || !Number.isFinite(lat) || !Number.isFinite(lon)) {
-                continue;
-            }
-            // canboat reports angles in radians and speeds in m/s
-            const cogRaw = Number(fields.cog ?? fields.courseOverGroundReference);
-            const sogRaw = Number(fields.sog);
-            const objName = this.objects[id]?.common?.name;
-            const name =
-                (typeof fields.name === 'string' && fields.name.trim()) ||
-                (typeof fields.callsign === 'string' && fields.callsign.trim()) ||
-                (objName ? this.text(objName) : '');
-            const ts = state.ts || Date.now();
-            const existing = this.#targets.get(mmsi);
-            const trail = (existing?.trail || []).filter(p => p.ts >= ts - TRAIL_MAX_AGE_MS);
-            const last = trail[trail.length - 1];
-            if (!last || Math.abs(last.lat - lat) >= 5e-5 || Math.abs(last.lon - lon) >= 5e-5 || ts - last.ts >= 1000) {
-                trail.push({ lat, lon, ts });
-            }
-            this.#targets.set(mmsi, {
-                mmsi,
-                lat,
-                lon,
-                cog: Number.isFinite(cogRaw) ? normDeg(cogRaw * RAD_TO_DEG) : NaN,
-                sog: Number.isFinite(sogRaw) ? sogRaw * MS_TO_KN : 0,
-                cls: classify(id),
-                name,
-                lastSeen: ts,
-                trail: trail.slice(-TRAIL_MAX_POINTS),
-            });
-        }
-        // forget what has not been seen for long
-        const cutoff = Date.now() - 2 * (this.settings.staleMinutes || DEFAULT_STALE_MINUTES) * 60_000;
-        for (const [mmsi, target] of this.#targets) {
-            if (target.lastSeen < cutoff) {
-                this.#targets.delete(mmsi);
-            }
         }
     }
 
@@ -421,7 +290,7 @@ class NmeaAisRadarElement extends NmeaElement<AisRadarSettings> {
                 const { east, north } = projectToMeters(lat, lon, ownLat, ownLon);
                 return { x: CENTER + (east / M_PER_NM) * unitsPerNm, y: CENTER - (north / M_PER_NM) * unitsPerNm };
             };
-            for (const t of this.#targets.values()) {
+            for (const t of this.#ais.targets.values()) {
                 if (now - t.lastSeen > staleMs || (ownMmsi && t.mmsi === ownMmsi)) {
                     continue;
                 }
@@ -493,7 +362,7 @@ class NmeaAisRadarElement extends NmeaElement<AisRadarSettings> {
                 );
             }
         }
-        const total = [...this.#targets.values()].filter(t => now - t.lastSeen <= staleMs).length;
+        const total = [...this.#ais.targets.values()].filter(t => now - t.lastSeen <= staleMs).length;
         const clipId = this.#uid;
 
         return (
@@ -728,7 +597,15 @@ class NmeaAisRadarElement extends NmeaElement<AisRadarSettings> {
             this.#discoveredInstance = instance;
             void this.#discover();
         }
-        this.#updateTargets();
+        this.#ais.update(
+            this.#aisIds,
+            this.states,
+            id => {
+                const name = this.objects[id]?.common?.name;
+                return name ? this.text(name) : '';
+            },
+            this.settings.staleMinutes || DEFAULT_STALE_MINUTES,
+        );
         return (
             <div
                 className={`fill${this.editMode ? ' edit' : ' clickable'}`}

@@ -22,6 +22,7 @@ import { MapTiles, TILE_SOURCES } from './MapTiles';
 import { NAMES } from './names';
 import { formatNum, haversine, projectToMeters } from './nautic';
 import { NmeaElement, SYSTEM_CONFIG } from './NmeaElement';
+import { loadTrack, type TrackPoint } from './track';
 
 /** The track: the last two hours */
 const TRAIL_WINDOW_MS = 2 * 60 * 60 * 1000;
@@ -170,10 +171,6 @@ interface Point {
     lon: number;
 }
 
-interface TrailPoint extends Point {
-    ts: number;
-}
-
 /** "lat;lon" */
 function parseLatLon(val: ioBroker.StateValue | undefined): Point | null {
     if (typeof val !== 'string') {
@@ -232,7 +229,7 @@ function getIds(settings: AnchorPositionSettings): AnchorIds | null {
 }
 
 class NmeaAnchorPositionElement extends NmeaElement<AnchorPositionSettings> {
-    #trail: TrailPoint[] = [];
+    #trail: TrackPoint[] = [];
 
     /** The position states the trail belongs to */
     #trailOf = '';
@@ -290,51 +287,22 @@ class NmeaAnchorPositionElement extends NmeaElement<AnchorPositionSettings> {
 
     /** The track of the last two hours from the default history instance, if it logs latitude and longitude */
     async #loadHistory(ids: AnchorIds): Promise<void> {
-        const socket = this.socket;
-        const instance = this.defaultHistory;
-        const latObj = this.objects[ids.boatLat] as ioBroker.StateObject | null | undefined;
-        const lonObj = this.objects[ids.boatLon] as ioBroker.StateObject | null | undefined;
-        if (!socket || !instance || !latObj?.common?.custom?.[instance] || !lonObj?.common?.custom?.[instance]) {
+        const key = this.#trailOf;
+        const points = await loadTrack(
+            this.socket,
+            this.defaultHistory,
+            this.objects,
+            ids.boatLat,
+            ids.boatLon,
+            TRAIL_WINDOW_MS,
+        );
+        if (!points || key !== this.#trailOf) {
             return;
         }
-        const key = this.#trailOf;
-        try {
-            const alive = await socket.getState(`system.adapter.${instance}.alive`);
-            if (!alive?.val) {
-                return;
-            }
-            const end = Date.now();
-            const start = end - TRAIL_WINDOW_MS;
-            const [latRows, lonRows] = await Promise.all([
-                socket.getHistory(ids.boatLat, { instance, start, end, aggregate: 'none' }),
-                socket.getHistory(ids.boatLon, { instance, start, end, aggregate: 'none' }),
-            ]);
-            if (key !== this.#trailOf || !Array.isArray(latRows) || !Array.isArray(lonRows)) {
-                return;
-            }
-            // latitude and longitude come in the same telegram: pair them by the second
-            const latBySecond = new Map<number, number>();
-            for (const row of latRows) {
-                const lat = Number(row.val);
-                if (Number.isFinite(lat) && row.ts) {
-                    latBySecond.set(Math.floor(row.ts / 1000), lat);
-                }
-            }
-            const known = new Set(this.#trail.map(p => p.ts));
-            const history: TrailPoint[] = [];
-            for (const row of lonRows) {
-                const lon = Number(row.val);
-                const lat = row.ts ? latBySecond.get(Math.floor(row.ts / 1000)) : undefined;
-                if (Number.isFinite(lon) && lat !== undefined && row.ts && !known.has(row.ts)) {
-                    history.push({ lat, lon, ts: row.ts });
-                }
-            }
-            this.#trail = [...history, ...this.#trail].sort((a, b) => a.ts - b.ts);
-            if (this.isConnected) {
-                this.render();
-            }
-        } catch {
-            // no history: the live positions make the track
+        const known = new Set(this.#trail.map(p => p.ts));
+        this.#trail = [...points.filter(p => !known.has(p.ts)), ...this.#trail].sort((a, b) => a.ts - b.ts);
+        if (this.isConnected) {
+            this.render();
         }
     }
 

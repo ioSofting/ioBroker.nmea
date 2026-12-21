@@ -114,7 +114,8 @@ Use `windDatumDisplay` for visualization and `windDatum` for calculations/automa
 
 ## Web components
 Besides the vis-2 widgets and the devices widgets, the adapter offers web components for Aura and other hosts
-(`common.webComponents`, `admin/webcomponents/`). Each one is a single module and shows the same as its native widget:
+(`common.webComponents`, `admin/webcomponents/`). Each one is a single module and shows the same as its native widget;
+the chart plotter exists only as a web component:
 
 | Tag | Shows | Settings |
 |-----|-------|----------|
@@ -123,9 +124,30 @@ Besides the vis-2 widgets and the devices widgets, the adapter offers web compon
 | `iob-nmea-autopilot` | Autopilot mode, locked heading, rudder and the buttons to steer (large changes ask for confirmation) | instance, AWA, rudder bar |
 | `iob-nmea-ais-radar` | AIS targets around the own boat on a sea chart, with trails and COG vectors | instance, range, hide after, vectors, course up, own MMSI |
 | `iob-nmea-anchor-position` | Anchor, boat, swing circle, track and anchor alarm on a map; the dialog sets the anchor and the alarm | instance, anchor/boat position states, chain length, depth at drop, map style |
+| `iob-nmea-chart-plotter` | Sea chart with depths, sea marks, route, track and AIS targets, and beside it depth, speed, course, wind and the way to the waypoint | instance, range, map or own chart, safety depth, layers, CPA/TCPA, vectors, own MMSI, track, course up, night colors |
 | `iob-nmea-instrument` | Up to four values as on a marine instrument, one at a time | per value: state, name, unit, digits, color, plus sign, change flash |
 | `iob-nmea-compass` | Compass with course over ground, true wind direction and rudder (the "Navigation" window of the vis-2 widget "Complex") | instance, rudder |
 | `iob-nmea-rudder` | Rudder angle indicator that zooms in on small angles (the "Rudder" window of the vis-2 widget "Complex") | instance, full range, zoom threshold, hysteresis |
+
+### Chart plotter
+`iob-nmea-chart-plotter` is made for a page of its own, e.g. on a tablet at the helm; a button shows it on the full screen.
+**It is not for navigation**: it does not replace official charts and a proper look-out.
+
+- **Chart**: OpenStreetMap or satellite, the depths as colored areas ([EMODnet Bathymetry](https://emodnet.ec.europa.eu/en/bathymetry),
+  only the seas of Europe, grid of about 115 m) and the sea marks of [OpenSeaMap](https://www.openseamap.org). The darkest
+  blue is shallower than the *safety depth*, the next colors end at 2, 4 and 8 times of it.
+- **Own chart**: the URL of tiles (`{z}`, `{x}`, `{y}`, or `{-y}` for TMS) or of a WMS (`{bbox}`, EPSG:3857) replaces the map, e.g.
+  a tile server on board, which works without internet, or an official chart like the one of Norway:
+  `https://cache.kartverket.no/v1/wmts/1.0.0/sjokartraster/default/webmercator/{z}/{y}/{x}.png`
+- **Collision warning**: a ship that comes closer than *CPA* within *TCPA* turns red and is named above the chart, the most
+  urgent first. It is calculated from course and speed of both ships and is only shown while the page is open.
+- **Route**: the active route and waypoint that the plotter or the navigation software sends on the bus (PGN 129284 and 129285).
+- **Track**: the way since the page was opened, and before that from the default history instance if it logs
+  `gnssPositionData.latitude` and `gnssPositionData.longitude`.
+- **Tap** a ship for its data with CPA and TCPA, or the water for position, bearing, distance and depth on the chart. The compass
+  switches between north up and course up; two fingers or the mouse wheel change the range.
+- Values that the bus no longer sends are shown as `—` after 90 seconds (with the default settings of the instance), all of them
+  at once if the connection is lost.
 
 The sources are in `src-webcomponents/`; `npm run build:wc` builds them.
 
@@ -143,6 +165,9 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
+### **WORK IN PROGRESS**
+- (@ioSofting) New web component `iob-nmea-chart-plotter`: a sea chart with depths, sea marks, route, track and AIS targets with collision warning (CPA/TCPA), and beside it depth, speed, course, wind and the way to the waypoint
+
 ### 3.4.2 (2026-12-17)
 - (@GermanBluefox) Commands to the media player, the autopilot and the anchor alarm are confirmed with ack
 

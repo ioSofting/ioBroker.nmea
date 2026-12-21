@@ -10,6 +10,7 @@ export type ComponentName =
     | 'autopilot'
     | 'ais-radar'
     | 'anchor-position'
+    | 'chart-plotter'
     | 'instrument'
     | 'compass'
     | 'rudder';
@@ -20,6 +21,7 @@ export const COMPONENT_NAMES: ComponentName[] = [
     'autopilot',
     'ais-radar',
     'anchor-position',
+    'chart-plotter',
     'instrument',
     'compass',
     'rudder',
@@ -108,6 +110,32 @@ export type AnchorPositionSettings = InstanceSettings & {
     chainLength?: string;
     depthAtDrop?: string;
     mapStyle?: 'osm' | 'satellite';
+};
+
+/** `<iob-nmea-chart-plotter>`: the sea chart with the instruments; it has no native widget */
+export type ChartPlotterSettings = InstanceSettings & {
+    /** From the boat to the nearest edge of the chart */
+    rangeNm?: number;
+    map?: 'street' | 'satellite';
+    /** The URL of a chart of the own, with `{z}`, `{x}`, `{y}` or `{bbox}`; it replaces the map */
+    customChart?: string;
+    showDepths?: boolean;
+    /** The depth the boat needs, m: shallower water is dark on the chart and an alarm */
+    safetyDepth?: number;
+    showSeamarks?: boolean;
+    showAis?: boolean;
+    staleMinutes?: number;
+    /** A ship that comes closer than `cpaNm` within `tcpaMinutes` is an alarm */
+    cpaNm?: number;
+    tcpaMinutes?: number;
+    vectorMinutes?: number;
+    ownMmsi?: string;
+    /** 0: no track */
+    trackHours?: number;
+    showRings?: boolean;
+    showInstruments?: boolean;
+    courseUp?: boolean;
+    night?: boolean;
 };
 
 /** How many values `<iob-nmea-instrument>` can show, one after the other */

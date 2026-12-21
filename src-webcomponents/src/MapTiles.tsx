@@ -8,10 +8,10 @@
  */
 import type { JSX } from 'react';
 
-import { DEG_TO_RAD } from './nautic';
+import { DEG_TO_RAD, toMercator } from './nautic';
 
 /** Meters per pixel of a 256 px tile at zoom 0 on the equator */
-const MERCATOR_M_PER_PX = 156543.03392;
+export const MERCATOR_M_PER_PX = 156543.03392;
 
 export interface TileSource {
     /**
@@ -23,6 +23,8 @@ export interface TileSource {
      */
     url: (z: number, x: number, y: number) => string;
     maxZoom: number;
+    /** Below this zoom there is nothing to see and nothing is loaded */
+    minZoom?: number;
     /** The copyright the tile server asks for */
     attribution: string;
 }
@@ -86,15 +88,18 @@ export function MapTiles(props: MapTilesProps): JSX.Element | null {
     const cosLat = Math.cos(lat * DEG_TO_RAD);
     // the zoom at which a tile is between `tileUnits` and twice of it wide
     let z = Math.floor(Math.log2((256 * MERCATOR_M_PER_PX * cosLat) / (metersPerUnit * tileUnits)));
+    if (source.minZoom && z < source.minZoom) {
+        return null;
+    }
     z = Math.max(1, Math.min(source.maxZoom, z));
     const tiles = 2 ** z;
     // user units per pixel of a tile
     const scale = (MERCATOR_M_PER_PX * cosLat) / tiles / metersPerUnit;
     const size = 256 * scale;
     // the center in pixels of the whole world at this zoom
-    const sinLat = Math.sin(lat * DEG_TO_RAD);
-    const px = ((lon + 180) / 360) * 256 * tiles;
-    const py = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * 256 * tiles;
+    const center = toMercator(lat, lon);
+    const px = center.x * 256 * tiles;
+    const py = center.y * 256 * tiles;
 
     const toTileX = (ux: number): number => Math.floor((px + (ux - cx) / scale) / 256);
     const toTileY = (uy: number): number => Math.floor((py + (uy - cy) / scale) / 256);

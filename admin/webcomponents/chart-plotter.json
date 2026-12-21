@@ -1,0 +1,580 @@
+{
+    "$schema": "https://raw.githubusercontent.com/ioBroker/web-components/main/schemas/manifest.json",
+    "manifestVersion": 1,
+    "tag": "iob-nmea-chart-plotter",
+    "name": {
+        "en": "NMEA Chart Plotter",
+        "de": "NMEA-Kartenplotter",
+        "ru": "NMEA Картплоттер",
+        "pt": "Plotter cartográfico NMEA",
+        "nl": "NMEA-kaartplotter",
+        "fr": "Traceur de cartes NMEA",
+        "it": "Chartplotter NMEA",
+        "es": "Plotter cartográfico NMEA",
+        "pl": "Ploter nawigacyjny NMEA",
+        "uk": "NMEA Картплотер",
+        "zh-cn": "NMEA 海图仪"
+    },
+    "description": {
+        "en": "Sea chart with depths, sea marks, route, track and AIS targets with collision warning, and beside it depth, speed, course and wind",
+        "de": "Seekarte mit Tiefen, Seezeichen, Route, gefahrenem Weg und AIS-Zielen mit Kollisionswarnung, daneben Tiefe, Geschwindigkeit, Kurs und Wind",
+        "ru": "Морская карта с глубинами, навигационными знаками, маршрутом, пройденным путём и целями AIS с предупреждением о столкновении, рядом глубина, скорость, курс и ветер",
+        "pt": "Carta náutica com profundidades, sinais marítimos, rota, rasto e alvos AIS com aviso de colisão, e ao lado profundidade, velocidade, rumo e vento",
+        "nl": "Zeekaart met dieptes, zeetekens, route, gevaren spoor en AIS-doelen met aanvaringswaarschuwing, daarnaast diepte, snelheid, koers en wind",
+        "fr": "Carte marine avec profondeurs, balises, route, trace et cibles AIS avec alerte de collision, et à côté profondeur, vitesse, cap et vent",
+        "it": "Carta nautica con profondità, segnalamenti, rotta, traccia e bersagli AIS con avviso di collisione, accanto profondità, velocità, rotta e vento",
+        "es": "Carta náutica con profundidades, señales marítimas, ruta, estela y objetivos AIS con aviso de colisión, y al lado profundidad, velocidad, rumbo y viento",
+        "pl": "Mapa morska z głębokościami, znakami nawigacyjnymi, trasą, śladem i celami AIS z ostrzeżeniem o kolizji, obok głębokość, prędkość, kurs i wiatr",
+        "uk": "Морська карта з глибинами, навігаційними знаками, маршрутом, пройденим шляхом і цілями AIS з попередженням про зіткнення, поруч глибина, швидкість, курс і вітер",
+        "zh-cn": "带水深、航标、航线、航迹和 AIS 目标（含碰撞警告）的海图，旁边显示水深、航速、航向和风"
+    },
+    "icon": "../chartPlotter.svg",
+    "module": "chart-plotter.js",
+    "size": {
+        "width": 1000,
+        "height": 600
+    },
+    "settings": {
+        "type": "panel",
+        "items": {
+            "instance": {
+                "type": "instance",
+                "adapter": "nmea",
+                "default": "nmea.0",
+                "label": {
+                    "en": "NMEA adapter instance",
+                    "de": "NMEA-Adapterinstanz",
+                    "ru": "Экземпляр адаптера NMEA",
+                    "pt": "Instância do adaptador NMEA",
+                    "nl": "NMEA-adapterinstantie",
+                    "fr": "Instance de l'adaptateur NMEA",
+                    "it": "Istanza dell'adattatore NMEA",
+                    "es": "Instancia del adaptador NMEA",
+                    "pl": "Instancja adaptera NMEA",
+                    "uk": "Екземпляр адаптера NMEA",
+                    "zh-cn": "NMEA 适配器实例"
+                }
+            },
+            "rangeNm": {
+                "type": "number",
+                "min": 0.1,
+                "max": 200,
+                "step": 0.1,
+                "default": 2,
+                "label": {
+                    "en": "Range (NM)",
+                    "de": "Reichweite (sm)",
+                    "ru": "Дальность (миль)",
+                    "pt": "Alcance (NM)",
+                    "nl": "Bereik (NM)",
+                    "fr": "Portée (NM)",
+                    "it": "Portata (NM)",
+                    "es": "Alcance (NM)",
+                    "pl": "Zasięg (Mm)",
+                    "uk": "Дальність (миль)",
+                    "zh-cn": "范围（海里）"
+                },
+                "help": {
+                    "en": "From the boat to the nearest edge of the chart",
+                    "de": "Vom Boot bis zum nächsten Rand der Karte",
+                    "ru": "От судна до ближайшего края карты",
+                    "pt": "Do barco até à margem mais próxima da carta",
+                    "nl": "Van de boot tot de dichtstbijzijnde rand van de kaart",
+                    "fr": "Du bateau au bord le plus proche de la carte",
+                    "it": "Dalla barca al bordo più vicino della carta",
+                    "es": "Del barco al borde más cercano de la carta",
+                    "pl": "Od łodzi do najbliższej krawędzi mapy",
+                    "uk": "Від судна до найближчого краю карти",
+                    "zh-cn": "从本船到海图最近边缘的距离"
+                }
+            },
+            "map": {
+                "type": "select",
+                "default": "street",
+                "options": [
+                    {
+                        "value": "street",
+                        "label": {
+                            "en": "Map",
+                            "de": "Karte",
+                            "ru": "Карта",
+                            "pt": "Mapa",
+                            "nl": "Kaart",
+                            "fr": "Carte",
+                            "it": "Mappa",
+                            "es": "Mapa",
+                            "pl": "Mapa",
+                            "uk": "Карта",
+                            "zh-cn": "地图"
+                        }
+                    },
+                    {
+                        "value": "satellite",
+                        "label": {
+                            "en": "Satellite",
+                            "de": "Satellit",
+                            "ru": "Спутник",
+                            "pt": "Satélite",
+                            "nl": "Satelliet",
+                            "fr": "Satellite",
+                            "it": "Satellite",
+                            "es": "Satélite",
+                            "pl": "Satelita",
+                            "uk": "Супутник",
+                            "zh-cn": "卫星"
+                        }
+                    }
+                ],
+                "label": {
+                    "en": "Background",
+                    "de": "Hintergrund",
+                    "ru": "Фон",
+                    "pt": "Fundo",
+                    "nl": "Achtergrond",
+                    "fr": "Fond",
+                    "it": "Sfondo",
+                    "es": "Fondo",
+                    "pl": "Tło",
+                    "uk": "Фон",
+                    "zh-cn": "背景"
+                }
+            },
+            "customChart": {
+                "type": "text",
+                "label": {
+                    "en": "Own chart (URL)",
+                    "de": "Eigene Karte (URL)",
+                    "ru": "Своя карта (URL)",
+                    "pt": "Carta própria (URL)",
+                    "nl": "Eigen kaart (URL)",
+                    "fr": "Carte propre (URL)",
+                    "it": "Carta propria (URL)",
+                    "es": "Carta propia (URL)",
+                    "pl": "Własna mapa (URL)",
+                    "uk": "Власна карта (URL)",
+                    "zh-cn": "自有海图（URL）"
+                },
+                "help": {
+                    "en": "Tiles with {z}, {x}, {y} or a WMS with {bbox} (EPSG:3857), e.g. of a tile server on board that works without internet. Empty: the map from the internet.",
+                    "de": "Kacheln mit {z}, {x}, {y} oder ein WMS mit {bbox} (EPSG:3857), z.B. von einem Kachelserver an Bord, der ohne Internet arbeitet. Leer: die Karte aus dem Internet.",
+                    "ru": "Тайлы с {z}, {x}, {y} или WMS с {bbox} (EPSG:3857), например с сервера тайлов на борту, который работает без интернета. Пусто: карта из интернета.",
+                    "pt": "Mosaicos com {z}, {x}, {y} ou um WMS com {bbox} (EPSG:3857), p. ex. de um servidor a bordo que funciona sem internet. Vazio: o mapa da internet.",
+                    "nl": "Tegels met {z}, {x}, {y} of een WMS met {bbox} (EPSG:3857), bijv. van een tegelserver aan boord die zonder internet werkt. Leeg: de kaart van internet.",
+                    "fr": "Tuiles avec {z}, {x}, {y} ou un WMS avec {bbox} (EPSG:3857), p. ex. d'un serveur à bord qui fonctionne sans internet. Vide : la carte d'internet.",
+                    "it": "Tasselli con {z}, {x}, {y} o un WMS con {bbox} (EPSG:3857), ad es. di un server a bordo che funziona senza internet. Vuoto: la mappa da internet.",
+                    "es": "Teselas con {z}, {x}, {y} o un WMS con {bbox} (EPSG:3857), p. ej. de un servidor a bordo que funciona sin internet. Vacío: el mapa de internet.",
+                    "pl": "Kafelki z {z}, {x}, {y} lub WMS z {bbox} (EPSG:3857), np. z serwera na pokładzie działającego bez internetu. Puste: mapa z internetu.",
+                    "uk": "Тайли з {z}, {x}, {y} або WMS з {bbox} (EPSG:3857), наприклад із сервера тайлів на борту, який працює без інтернету. Порожньо: карта з інтернету.",
+                    "zh-cn": "带 {z}、{x}、{y} 的瓦片或带 {bbox} 的 WMS（EPSG:3857），例如船上无需互联网的瓦片服务器。留空：使用互联网地图。"
+                }
+            },
+            "safetyDepth": {
+                "type": "number",
+                "min": 0.5,
+                "max": 30,
+                "step": 0.1,
+                "default": 3,
+                "label": {
+                    "en": "Safety depth (m)",
+                    "de": "Sicherheitstiefe (m)",
+                    "ru": "Безопасная глубина (м)",
+                    "pt": "Profundidade de segurança (m)",
+                    "nl": "Veilige diepte (m)",
+                    "fr": "Profondeur de sécurité (m)",
+                    "it": "Profondità di sicurezza (m)",
+                    "es": "Profundidad de seguridad (m)",
+                    "pl": "Głębokość bezpieczna (m)",
+                    "uk": "Безпечна глибина (м)",
+                    "zh-cn": "安全水深（米）"
+                },
+                "help": {
+                    "en": "Draft of the boat with a reserve. Shallower water is dark on the chart, and the measured depth turns red below it.",
+                    "de": "Tiefgang des Boots mit Reserve. Flacheres Wasser ist auf der Karte dunkel, und die gemessene Tiefe wird darunter rot.",
+                    "ru": "Осадка судна с запасом. Более мелкая вода на карте тёмная, а измеренная глубина ниже неё становится красной.",
+                    "pt": "Calado do barco com reserva. Águas menos profundas são escuras na carta, e a profundidade medida abaixo dela fica vermelha.",
+                    "nl": "Diepgang van de boot met reserve. Ondieper water is donker op de kaart, en de gemeten diepte wordt daaronder rood.",
+                    "fr": "Tirant d'eau du bateau avec réserve. L'eau moins profonde est foncée sur la carte, et la profondeur mesurée devient rouge en dessous.",
+                    "it": "Pescaggio della barca con riserva. L'acqua meno profonda è scura sulla carta e la profondità misurata diventa rossa al di sotto.",
+                    "es": "Calado del barco con reserva. El agua menos profunda es oscura en la carta, y la profundidad medida se pone roja por debajo.",
+                    "pl": "Zanurzenie łodzi z zapasem. Płytsza woda jest na mapie ciemna, a zmierzona głębokość poniżej niej staje się czerwona.",
+                    "uk": "Осадка судна із запасом. Мілкіша вода на карті темна, а виміряна глибина нижче неї стає червоною.",
+                    "zh-cn": "船舶吃水加富余量。更浅的水域在海图上颜色较深，实测水深低于该值时变为红色。"
+                }
+            },
+            "showDepths": {
+                "type": "checkbox",
+                "default": true,
+                "label": {
+                    "en": "Show depths",
+                    "de": "Tiefen anzeigen",
+                    "ru": "Показывать глубины",
+                    "pt": "Mostrar profundidades",
+                    "nl": "Dieptes tonen",
+                    "fr": "Afficher les profondeurs",
+                    "it": "Mostra le profondità",
+                    "es": "Mostrar profundidades",
+                    "pl": "Pokaż głębokości",
+                    "uk": "Показувати глибини",
+                    "zh-cn": "显示水深"
+                },
+                "help": {
+                    "en": "Colored areas of EMODnet Bathymetry; the seas of Europe",
+                    "de": "Farbflächen von EMODnet Bathymetry; die Meere Europas",
+                    "ru": "Цветные области EMODnet Bathymetry; моря Европы",
+                    "pt": "Áreas coloridas da EMODnet Bathymetry; os mares da Europa",
+                    "nl": "Gekleurde vlakken van EMODnet Bathymetry; de zeeën van Europa",
+                    "fr": "Surfaces colorées d'EMODnet Bathymetry ; les mers d'Europe",
+                    "it": "Aree colorate di EMODnet Bathymetry; i mari d'Europa",
+                    "es": "Áreas de color de EMODnet Bathymetry; los mares de Europa",
+                    "pl": "Kolorowe obszary EMODnet Bathymetry; morza Europy",
+                    "uk": "Кольорові області EMODnet Bathymetry; моря Європи",
+                    "zh-cn": "EMODnet Bathymetry 的彩色区域；欧洲海域"
+                }
+            },
+            "showSeamarks": {
+                "type": "checkbox",
+                "default": true,
+                "label": {
+                    "en": "Show sea marks",
+                    "de": "Seezeichen anzeigen",
+                    "ru": "Показывать навигационные знаки",
+                    "pt": "Mostrar sinais marítimos",
+                    "nl": "Zeetekens tonen",
+                    "fr": "Afficher les balises",
+                    "it": "Mostra i segnalamenti marittimi",
+                    "es": "Mostrar señales marítimas",
+                    "pl": "Pokaż znaki nawigacyjne",
+                    "uk": "Показувати навігаційні знаки",
+                    "zh-cn": "显示航标"
+                },
+                "help": {
+                    "en": "Buoys, lights and harbors of OpenSeaMap",
+                    "de": "Tonnen, Feuer und Häfen von OpenSeaMap",
+                    "ru": "Буи, огни и гавани OpenSeaMap",
+                    "pt": "Boias, luzes e portos do OpenSeaMap",
+                    "nl": "Boeien, lichten en havens van OpenSeaMap",
+                    "fr": "Bouées, feux et ports d'OpenSeaMap",
+                    "it": "Boe, fari e porti di OpenSeaMap",
+                    "es": "Boyas, luces y puertos de OpenSeaMap",
+                    "pl": "Boje, światła i porty z OpenSeaMap",
+                    "uk": "Буї, вогні та гавані OpenSeaMap",
+                    "zh-cn": "OpenSeaMap 的浮标、灯标和港口"
+                }
+            },
+            "showAis": {
+                "type": "checkbox",
+                "default": true,
+                "label": {
+                    "en": "Show AIS targets",
+                    "de": "AIS-Ziele anzeigen",
+                    "ru": "Показывать цели AIS",
+                    "pt": "Mostrar alvos AIS",
+                    "nl": "AIS-doelen tonen",
+                    "fr": "Afficher les cibles AIS",
+                    "it": "Mostra i bersagli AIS",
+                    "es": "Mostrar objetivos AIS",
+                    "pl": "Pokaż cele AIS",
+                    "uk": "Показувати цілі AIS",
+                    "zh-cn": "显示 AIS 目标"
+                }
+            },
+            "cpaNm": {
+                "type": "number",
+                "min": 0,
+                "max": 10,
+                "step": 0.05,
+                "default": 0.5,
+                "label": {
+                    "en": "Collision warning: CPA (NM)",
+                    "de": "Kollisionswarnung: CPA (sm)",
+                    "ru": "Опасность столкновения: CPA (миль)",
+                    "pt": "Aviso de colisão: CPA (NM)",
+                    "nl": "Aanvaringswaarschuwing: CPA (NM)",
+                    "fr": "Alerte de collision : CPA (NM)",
+                    "it": "Avviso di collisione: CPA (NM)",
+                    "es": "Aviso de colisión: CPA (NM)",
+                    "pl": "Ostrzeżenie o kolizji: CPA (Mm)",
+                    "uk": "Небезпека зіткнення: CPA (миль)",
+                    "zh-cn": "碰撞警告：CPA（海里）"
+                },
+                "help": {
+                    "en": "A ship that comes closer than this is shown in red. 0: only on a collision course.",
+                    "de": "Ein Schiff, das näher kommt, wird rot angezeigt. 0: nur bei genauem Kollisionskurs.",
+                    "ru": "Судно, которое подойдёт ближе, показывается красным. 0: только при точном курсе на столкновение.",
+                    "pt": "Um navio que se aproxime mais do que isto é mostrado a vermelho. 0: só em rota de colisão exata.",
+                    "nl": "Een schip dat dichterbij komt, wordt rood getoond. 0: alleen op exacte ramkoers.",
+                    "fr": "Un navire qui s'approche davantage est affiché en rouge. 0 : seulement en route de collision exacte.",
+                    "it": "Una nave che si avvicina di più è mostrata in rosso. 0: solo in rotta di collisione esatta.",
+                    "es": "Un barco que se acerque más se muestra en rojo. 0: solo en rumbo de colisión exacto.",
+                    "pl": "Statek, który zbliży się bardziej, jest pokazywany na czerwono. 0: tylko na dokładnym kursie kolizyjnym.",
+                    "uk": "Судно, що підійде ближче, показується червоним. 0: лише за точного курсу на зіткнення.",
+                    "zh-cn": "会遇距离小于该值的船舶显示为红色。0：仅在完全碰撞航向时。"
+                }
+            },
+            "tcpaMinutes": {
+                "type": "number",
+                "min": 0,
+                "max": 120,
+                "default": 12,
+                "label": {
+                    "en": "Collision warning: TCPA (min)",
+                    "de": "Kollisionswarnung: TCPA (min)",
+                    "ru": "Опасность столкновения: TCPA (мин)",
+                    "pt": "Aviso de colisão: TCPA (min)",
+                    "nl": "Aanvaringswaarschuwing: TCPA (min)",
+                    "fr": "Alerte de collision : TCPA (min)",
+                    "it": "Avviso di collisione: TCPA (min)",
+                    "es": "Aviso de colisión: TCPA (min)",
+                    "pl": "Ostrzeżenie o kolizji: TCPA (min)",
+                    "uk": "Небезпека зіткнення: TCPA (хв)",
+                    "zh-cn": "碰撞警告：TCPA（分钟）"
+                },
+                "help": {
+                    "en": "Only if it comes so close within this time. 0: no warnings.",
+                    "de": "Nur wenn es innerhalb dieser Zeit so nahe kommt. 0: keine Warnungen.",
+                    "ru": "Только если оно подойдёт так близко за это время. 0: без предупреждений.",
+                    "pt": "Só se se aproximar tanto dentro deste tempo. 0: sem avisos.",
+                    "nl": "Alleen als het binnen deze tijd zo dichtbij komt. 0: geen waarschuwingen.",
+                    "fr": "Seulement s'il s'approche autant dans ce délai. 0 : aucune alerte.",
+                    "it": "Solo se si avvicina tanto entro questo tempo. 0: nessun avviso.",
+                    "es": "Solo si se acerca tanto dentro de este tiempo. 0: sin avisos.",
+                    "pl": "Tylko jeśli zbliży się tak w tym czasie. 0: bez ostrzeżeń.",
+                    "uk": "Лише якщо воно підійде так близько за цей час. 0: без попереджень.",
+                    "zh-cn": "仅当在此时间内达到该会遇距离时。0：无警告。"
+                }
+            },
+            "vectorMinutes": {
+                "type": "number",
+                "min": 1,
+                "max": 30,
+                "default": 6,
+                "label": {
+                    "en": "Vector length (min)",
+                    "de": "Vektorlänge (min)",
+                    "ru": "Длина вектора (мин)",
+                    "pt": "Comprimento do vetor (min)",
+                    "nl": "Vectorlengte (min)",
+                    "fr": "Longueur du vecteur (min)",
+                    "it": "Lunghezza del vettore (min)",
+                    "es": "Longitud del vector (min)",
+                    "pl": "Długość wektora (min)",
+                    "uk": "Довжина вектора (хв)",
+                    "zh-cn": "矢量长度（分钟）"
+                },
+                "help": {
+                    "en": "Where a target will be after this time at its speed",
+                    "de": "Wo ein Ziel nach dieser Zeit mit seiner Geschwindigkeit sein wird",
+                    "ru": "Где окажется цель через это время при своей скорости",
+                    "pt": "Onde um alvo estará após este tempo à sua velocidade",
+                    "nl": "Waar een doel na deze tijd met zijn snelheid zal zijn",
+                    "fr": "Où une cible sera après ce temps à sa vitesse",
+                    "it": "Dove sarà un bersaglio dopo questo tempo alla sua velocità",
+                    "es": "Dónde estará un objetivo tras este tiempo a su velocidad",
+                    "pl": "Gdzie cel będzie po tym czasie przy swojej prędkości",
+                    "uk": "Де буде ціль через цей час за своєї швидкості",
+                    "zh-cn": "目标按当前速度在此时间后的位置"
+                }
+            },
+            "staleMinutes": {
+                "type": "number",
+                "min": 1,
+                "max": 60,
+                "default": 10,
+                "label": {
+                    "en": "Hide targets after (min)",
+                    "de": "Ziele ausblenden nach (min)",
+                    "ru": "Скрывать цели через (мин)",
+                    "pt": "Ocultar alvos após (min)",
+                    "nl": "Doelen verbergen na (min)",
+                    "fr": "Masquer les cibles après (min)",
+                    "it": "Nascondi bersagli dopo (min)",
+                    "es": "Ocultar objetivos tras (min)",
+                    "pl": "Ukryj cele po (min)",
+                    "uk": "Приховувати цілі через (хв)",
+                    "zh-cn": "目标隐藏时间（分钟）"
+                },
+                "help": {
+                    "en": "Targets without a new position for so long are no longer shown",
+                    "de": "Ziele ohne neue Position seit so langer Zeit werden nicht mehr angezeigt",
+                    "ru": "Цели без новой позиции дольше этого времени не показываются",
+                    "pt": "Alvos sem nova posição há tanto tempo deixam de ser mostrados",
+                    "nl": "Doelen zonder nieuwe positie gedurende deze tijd worden niet meer getoond",
+                    "fr": "Les cibles sans nouvelle position depuis ce délai ne sont plus affichées",
+                    "it": "I bersagli senza nuova posizione da così tanto tempo non vengono più mostrati",
+                    "es": "Los objetivos sin nueva posición durante este tiempo dejan de mostrarse",
+                    "pl": "Cele bez nowej pozycji przez ten czas nie są już pokazywane",
+                    "uk": "Цілі без нової позиції довше цього часу не показуються",
+                    "zh-cn": "超过此时间未更新位置的目标将不再显示"
+                }
+            },
+            "ownMmsi": {
+                "type": "text",
+                "label": {
+                    "en": "Own vessel MMSI",
+                    "de": "MMSI des eigenen Schiffs",
+                    "ru": "MMSI своего судна",
+                    "pt": "MMSI da própria embarcação",
+                    "nl": "MMSI van het eigen schip",
+                    "fr": "MMSI du propre navire",
+                    "it": "MMSI della propria imbarcazione",
+                    "es": "MMSI de la propia embarcación",
+                    "pl": "MMSI własnej jednostki",
+                    "uk": "MMSI власного судна",
+                    "zh-cn": "本船 MMSI"
+                },
+                "help": {
+                    "en": "Hides the own AIS transponder; the boat is already in the middle. Empty: all targets.",
+                    "de": "Blendet den eigenen AIS-Transponder aus; das Boot ist schon in der Mitte. Leer: alle Ziele.",
+                    "ru": "Скрывает собственный AIS-транспондер; судно уже в центре. Пусто: все цели.",
+                    "pt": "Oculta o próprio transponder AIS; o barco já está no centro. Vazio: todos os alvos.",
+                    "nl": "Verbergt de eigen AIS-transponder; de boot staat al in het midden. Leeg: alle doelen.",
+                    "fr": "Masque le propre transpondeur AIS ; le bateau est déjà au centre. Vide : toutes les cibles.",
+                    "it": "Nasconde il proprio transponder AIS; la barca è già al centro. Vuoto: tutti i bersagli.",
+                    "es": "Oculta el propio transpondedor AIS; el barco ya está en el centro. Vacío: todos los objetivos.",
+                    "pl": "Ukrywa własny transponder AIS; łódź jest już w środku. Puste: wszystkie cele.",
+                    "uk": "Приховує власний AIS-транспондер; судно вже в центрі. Порожньо: усі цілі.",
+                    "zh-cn": "隐藏本船 AIS 应答器；本船已显示在中心。留空：显示所有目标。"
+                }
+            },
+            "trackHours": {
+                "type": "number",
+                "min": 0,
+                "max": 72,
+                "default": 4,
+                "label": {
+                    "en": "Track (h)",
+                    "de": "Gefahrener Weg (h)",
+                    "ru": "Пройденный путь (ч)",
+                    "pt": "Rasto (h)",
+                    "nl": "Gevaren spoor (h)",
+                    "fr": "Trace (h)",
+                    "it": "Traccia (h)",
+                    "es": "Estela (h)",
+                    "pl": "Ślad (h)",
+                    "uk": "Пройдений шлях (год)",
+                    "zh-cn": "航迹（小时）"
+                },
+                "help": {
+                    "en": "The way of the last hours. The default history instance has it if it logs latitude and longitude of gnssPositionData. 0: none.",
+                    "de": "Der Weg der letzten Stunden. Die Standard-History-Instanz kennt ihn, wenn sie Breite und Länge von gnssPositionData aufzeichnet. 0: keiner.",
+                    "ru": "Путь за последние часы. Он есть в экземпляре истории по умолчанию, если тот записывает широту и долготу gnssPositionData. 0: нет.",
+                    "pt": "O caminho das últimas horas. A instância de histórico predefinida tem-no se registar latitude e longitude de gnssPositionData. 0: nenhum.",
+                    "nl": "De weg van de laatste uren. De standaard history-instantie heeft hem als ze breedte en lengte van gnssPositionData logt. 0: geen.",
+                    "fr": "Le chemin des dernières heures. L'instance d'historique par défaut le connaît si elle enregistre la latitude et la longitude de gnssPositionData. 0 : aucun.",
+                    "it": "Il percorso delle ultime ore. L'istanza di storico predefinita lo ha se registra latitudine e longitudine di gnssPositionData. 0: nessuno.",
+                    "es": "El camino de las últimas horas. La instancia de historial predeterminada lo tiene si registra latitud y longitud de gnssPositionData. 0: ninguno.",
+                    "pl": "Droga z ostatnich godzin. Domyślna instancja historii ma ją, jeśli zapisuje szerokość i długość z gnssPositionData. 0: brak.",
+                    "uk": "Шлях за останні години. Він є в екземплярі історії за замовчуванням, якщо той записує широту й довготу gnssPositionData. 0: немає.",
+                    "zh-cn": "最近几小时的航迹。默认历史实例记录 gnssPositionData 的纬度和经度时可用。0：不显示。"
+                }
+            },
+            "showRings": {
+                "type": "checkbox",
+                "default": false,
+                "label": {
+                    "en": "Show range rings",
+                    "de": "Entfernungsringe anzeigen",
+                    "ru": "Показывать кольца дальности",
+                    "pt": "Mostrar anéis de distância",
+                    "nl": "Afstandsringen tonen",
+                    "fr": "Afficher les cercles de distance",
+                    "it": "Mostra i cerchi di distanza",
+                    "es": "Mostrar anillos de distancia",
+                    "pl": "Pokaż pierścienie odległości",
+                    "uk": "Показувати кільця дальності",
+                    "zh-cn": "显示距离圈"
+                }
+            },
+            "showInstruments": {
+                "type": "checkbox",
+                "default": true,
+                "label": {
+                    "en": "Show instruments",
+                    "de": "Instrumente anzeigen",
+                    "ru": "Показывать приборы",
+                    "pt": "Mostrar instrumentos",
+                    "nl": "Instrumenten tonen",
+                    "fr": "Afficher les instruments",
+                    "it": "Mostra gli strumenti",
+                    "es": "Mostrar instrumentos",
+                    "pl": "Pokaż przyrządy",
+                    "uk": "Показувати прилади",
+                    "zh-cn": "显示仪表"
+                },
+                "help": {
+                    "en": "Depth, speed, course, wind and waypoint beside the chart",
+                    "de": "Tiefe, Geschwindigkeit, Kurs, Wind und Wegpunkt neben der Karte",
+                    "ru": "Глубина, скорость, курс, ветер и путевая точка рядом с картой",
+                    "pt": "Profundidade, velocidade, rumo, vento e ponto de passagem ao lado da carta",
+                    "nl": "Diepte, snelheid, koers, wind en waypoint naast de kaart",
+                    "fr": "Profondeur, vitesse, cap, vent et point de route à côté de la carte",
+                    "it": "Profondità, velocità, rotta, vento e waypoint accanto alla carta",
+                    "es": "Profundidad, velocidad, rumbo, viento y punto de ruta junto a la carta",
+                    "pl": "Głębokość, prędkość, kurs, wiatr i punkt trasy obok mapy",
+                    "uk": "Глибина, швидкість, курс, вітер і шляхова точка поруч із картою",
+                    "zh-cn": "在海图旁显示水深、航速、航向、风和航点"
+                }
+            },
+            "courseUp": {
+                "type": "checkbox",
+                "default": false,
+                "label": {
+                    "en": "Course up",
+                    "de": "Kurs oben",
+                    "ru": "Курс вверху",
+                    "pt": "Rumo para cima",
+                    "nl": "Koers boven",
+                    "fr": "Cap en haut",
+                    "it": "Rotta in alto",
+                    "es": "Rumbo arriba",
+                    "pl": "Kurs u góry",
+                    "uk": "Курс угорі",
+                    "zh-cn": "航向向上"
+                },
+                "help": {
+                    "en": "Turns the chart with the heading; otherwise north is up",
+                    "de": "Dreht die Karte mit dem Kurs; sonst ist Norden oben",
+                    "ru": "Поворачивает карту по курсу; иначе север вверху",
+                    "pt": "Roda a carta com o rumo; caso contrário o norte fica em cima",
+                    "nl": "Draait de kaart mee met de koers; anders is het noorden boven",
+                    "fr": "Fait tourner la carte avec le cap ; sinon le nord est en haut",
+                    "it": "Ruota la carta con la prua; altrimenti il nord è in alto",
+                    "es": "Gira la carta con el rumbo; si no, el norte queda arriba",
+                    "pl": "Obraca mapę zgodnie z kursem; w przeciwnym razie północ jest u góry",
+                    "uk": "Повертає карту за курсом; інакше північ угорі",
+                    "zh-cn": "海图随航向旋转；否则北向上"
+                }
+            },
+            "night": {
+                "type": "checkbox",
+                "default": false,
+                "label": {
+                    "en": "Night colors",
+                    "de": "Nachtfarben",
+                    "ru": "Ночные цвета",
+                    "pt": "Cores noturnas",
+                    "nl": "Nachtkleuren",
+                    "fr": "Couleurs de nuit",
+                    "it": "Colori notturni",
+                    "es": "Colores nocturnos",
+                    "pl": "Kolory nocne",
+                    "uk": "Нічні кольори",
+                    "zh-cn": "夜间配色"
+                },
+                "help": {
+                    "en": "A dark chart that does not blind at night; it can also be switched on the chart",
+                    "de": "Eine dunkle Karte, die nachts nicht blendet; sie lässt sich auch auf der Karte umschalten",
+                    "ru": "Тёмная карта, которая не слепит ночью; её можно переключить и на самой карте",
+                    "pt": "Uma carta escura que não encandeia à noite; também se pode mudar na carta",
+                    "nl": "Een donkere kaart die ’s nachts niet verblindt; ze kan ook op de kaart worden omgeschakeld",
+                    "fr": "Une carte sombre qui n'éblouit pas la nuit ; elle se change aussi sur la carte",
+                    "it": "Una carta scura che non abbaglia di notte; si può cambiare anche sulla carta",
+                    "es": "Una carta oscura que no deslumbra de noche; también se puede cambiar en la carta",
+                    "pl": "Ciemna mapa, która nie oślepia w nocy; można ją też przełączyć na mapie",
+                    "uk": "Темна карта, яка не сліпить уночі; її можна перемкнути й на самій карті",
+                    "zh-cn": "夜间不刺眼的深色海图；也可在海图上切换"
+                }
+            }
+        }
+    }
+}
