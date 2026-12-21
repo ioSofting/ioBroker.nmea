@@ -56,6 +56,7 @@ import {
 import { computeApparentFromTrue, computeTrueFromApparent, normDeg, signedDeg } from './lib/wind';
 import { PGNS_WITHOUT_STATES, registerRaymarinePgns } from './lib/raymarinePgns';
 import { dropImplausibleFields } from './lib/plausibility';
+import { describeField, type FieldInfo } from './lib/fieldTypes';
 import { answerStateUsages, StateUsageCache } from './lib/stateUsages';
 
 const pgnPath = require.resolve('@canboat/ts-pgns').replace(/\\/g, '/').split('/');
@@ -117,6 +118,9 @@ export class NmeaAdapter extends Adapter {
     private createsChannelAndStates: Record<string, boolean> = {};
 
     private pgn2entry: Record<number, PGNEntry> = {};
+
+    /** Type of the state by its ID, so that the definitions are searched only once */
+    private fieldInfos: Record<string, FieldInfo> = {};
 
     private userId2Name: Record<string, { name: string; ts: number }> = {};
 
@@ -1844,66 +1848,22 @@ export class NmeaAdapter extends Adapter {
     }): Promise<{ id: string | false; states?: Record<string, string> }> {
         const { pgn, name, value } = options;
         const pgnObj = this.pgn2entry[pgn];
-        const field = pgnObj.Fields.find(f => f.Name === name);
-        let id: string;
-        let states: Record<string, string> | undefined;
-        let role: string | undefined;
-        let commonType: ioBroker.CommonType | undefined;
+        const id = `${pgnObj.Id}.${name}`;
+        const info = (this.fieldInfos[id] ||= describeField(PGNS, pgn, name));
+        if (!info.type) {
+            // reserved bits
+            return { id: false };
+        }
+        const { field, states } = info;
+        let commonType = info.type;
+        let role = info.role;
         let unit: string | undefined;
-        if (!field) {
-            id = `${pgnObj.Id}.${name}`;
-            // Unknown fields (not described by the PGN spec — e.g. canboat's synthetic
-            // unknownN on proprietary frames) can arrive as either hex strings or numbers
-            // across packets, so use 'mixed' to avoid type-mismatch errors.
-            commonType = 'mixed';
+        if (commonType === 'mixed') {
             if (typeof value === 'object' && value !== null) {
                 options.value = JSON.stringify(value);
             }
-        } else {
-            id = `${pgnObj.Id}.${field.Id}`;
-        }
-
-        if (field) {
-            if (field.FieldType === 'STRING_FIX' || field.FieldType === 'STRING_LAU') {
-                commonType = 'string';
-            } else if (field.FieldType === 'LOOKUP' && field.LookupEnumeration) {
-                commonType = 'string';
-                const lookUp = PGNS.LookupEnumerations.find(l => l.Name === field.LookupEnumeration);
-                if (lookUp) {
-                    states = {};
-                    lookUp.EnumValues.forEach(v => (states![v.Value] = v.Name));
-                }
-            } else if (field.FieldType === 'NUMBER') {
-                commonType = 'number';
-                if (typeof value === 'string' && value.startsWith('0x')) {
-                    options.value = parseInt(value.substring(2), 16);
-                }
-            } else if (field.FieldType === 'DATE') {
-                commonType = 'string';
-                role = 'value.date';
-            } else if (field.FieldType === 'TIME') {
-                commonType = 'string';
-                role = 'value.time';
-            } else if (field.FieldType === 'MMSI') {
-                commonType = 'number';
-                role = 'value';
-            } else if (field.FieldType === 'INDIRECT_LOOKUP') {
-                commonType = 'number';
-                role = 'value';
-            } else if (field.FieldType === 'BINARY') {
-                // canboat may emit BINARY as a hex string ("0x1234") or as a number,
-                // so use 'mixed' to allow either across consecutive packets.
-                commonType = 'mixed';
-                role = 'value';
-            } else if (field.FieldType === 'SPARE') {
-                commonType = 'mixed';
-                role = 'value';
-            } else if (field.FieldType === 'RESERVED') {
-                // skip
-                return { id: false };
-            } else {
-                this.log.warn(`Unsupported field type: ${field.FieldType}: value="${value}"`);
-            }
+        } else if (commonType === 'number' && typeof value === 'string' && value.startsWith('0x')) {
+            options.value = parseInt(value.substring(2), 16);
         }
 
         if (name === 'aisTransceiverInformation') {
@@ -1916,7 +1876,8 @@ export class NmeaAdapter extends Adapter {
             const fieldId: string = id.split('.').pop() as string;
             metaData = META_DATA[fieldId];
         }
-        if (metaData) {
+        // a text is no measurement: `length` is also the duration of a song ("00:03:21")
+        if (metaData && commonType !== 'string') {
             role = metaData.role || role;
             unit = metaData.unit;
             const valueNum = parseFloat(value as string);
@@ -2006,10 +1967,6 @@ export class NmeaAdapter extends Adapter {
             }
         }
 
-        if (!commonType) {
-            return { id: false };
-        }
-
         if (this.createsChannelAndStates[id]) {
             return { id, states };
         }
@@ -2033,7 +1990,7 @@ export class NmeaAdapter extends Adapter {
         if (role) {
             stateObj.common.role = role;
         }
-        if (states) {
+        if (states && Object.keys(states).length) {
             stateObj.native.states = states;
             const texts: Record<string, string> = {};
             Object.keys(states).forEach(s => (texts[states[s]] = states[s]));

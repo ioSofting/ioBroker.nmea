@@ -249,6 +249,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 ### **WORK IN PROGRESS**
 - (@ioSofting) Substitute values: if a sensor fails or the gateway is not connected, the values are taken from other states, e.g. the wind of a weather service or a second GPS
 - (@ioSofting) The wind is calculated also without a compass, and at a wind speed of 0
+- (@ioSofting) The values of the bus have the right type (number or string) instead of `mixed`, so admin offers the chart for them
 - (@ioSofting) nmea reports wrong settings and failed sensors to the page "Health" of admin
 - (@ioSofting) The name, the MMSI and the call sign of the boat can be entered in the settings. The own boat is no AIS target anymore, its objects are deleted
 - (@ioSofting) nmea knows what the boat is: sailing or motor boat, catamaran, length, beam and draft (`info.*`), from the own AIS transponder or from the settings

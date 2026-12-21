@@ -21,8 +21,22 @@ export type PGNFieldEntry = {
         | 'MMSI'
         | 'INDIRECT_LOOKUP'
         | 'BINARY'
-        | 'SPARE';
+        | 'SPARE'
+        | 'FLOAT'
+        | 'DECIMAL'
+        | 'PGN'
+        | 'DURATION'
+        | 'STRING_LZ'
+        | 'BITLOOKUP'
+        | 'ISO_NAME'
+        | 'FIELD_INDEX'
+        | 'VARIABLE'
+        | 'DYNAMIC_FIELD_KEY'
+        | 'DYNAMIC_FIELD_VALUE'
+        | 'DYNAMIC_FIELD_LENGTH';
     LookupEnumeration?: string;
+    /** The field has always this value: it tells the definitions of a proprietary PGN apart */
+    Match?: number;
 };
 export type PGNEntry = {
     PGN: number;
