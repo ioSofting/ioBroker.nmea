@@ -126,7 +126,7 @@
     ],
     "licenseInformation": {
       "license": "CC-BY-NC-ND-4.0",
-      "type": "commercial",
+      "type": "free",
       "link": "https://github.com/ioSofting/ioBroker.nmea/blob/main/README.md#license"
     },
     "platform": "Javascript/Node.js",
