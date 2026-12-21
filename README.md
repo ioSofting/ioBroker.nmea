@@ -161,7 +161,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
 ## License
-Copyright (c) 2024-2026 bluefox <dogafox@gmail.com>
+Copyright (c) 2024-2026 ioSofting GmbH <iosofting@gmail.com>
 
 Licensed under [CC BY-NC-ND 4.0](LICENSE) (Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International).
 Commercial use needs a separate permission of the copyright holder.
