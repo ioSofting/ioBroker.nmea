@@ -133,6 +133,8 @@ export type ChartPlotterSettings = InstanceSettings & {
     /** 0: no track */
     trackHours?: number;
     showRings?: boolean;
+    /** The arrow of the true wind at the boat */
+    showWind?: boolean;
     showInstruments?: boolean;
     courseUp?: boolean;
     night?: boolean;

@@ -66,6 +66,34 @@ describe('Chart plotter: navigation', () => {
         assert.equal(nautic.beaufort(70), 12);
     });
 
+    it('draws the arrow of the wind towards the boat, wider and longer in a strong wind', () => {
+        // the points of the path: tip, head right, shaft right, end right, end left, shaft left, head left
+        const read = arrow => arrow.path.match(/-?[\d.]+ -?[\d.]+/g).map(p => p.split(' ').map(Number));
+        const weak = nautic.windArrow(5, 30);
+        const strong = nautic.windArrow(30, 30);
+        assert.deepEqual(read(weak)[0], [0, -30], 'the tip is next to the boat');
+        for (const arrow of [weak, strong]) {
+            assert.ok(read(arrow).every(([, y]) => y <= -30 && y >= -arrow.tail));
+        }
+        assert.ok(read(strong)[3][0] > read(weak)[3][0], 'wider');
+        assert.ok(strong.tail > weak.tail, 'longer');
+        // it does not grow without end, and needs no speed
+        assert.deepEqual(nautic.windArrow(90, 30), nautic.windArrow(40, 30));
+        assert.deepEqual(nautic.windArrow(null, 30), nautic.windArrow(0, 30));
+    });
+
+    it('keeps the label off the arrow in every direction', () => {
+        near(nautic.labelDistance(90, 24, 0), 12, 1e-9, 'above');
+        near(nautic.labelDistance(90, 24, 90), 45, 1e-9, 'beside');
+        near(nautic.labelDistance(90, 24, 180), 12, 1e-9, 'below');
+        for (let deg = 0; deg < 360; deg += 5) {
+            const d = nautic.labelDistance(90, 24, deg);
+            const { x, y } = nautic.polar(0, 0, d, deg);
+            // the end of the arrow is on the edge of the label
+            near(Math.max(Math.abs(x) / 45, Math.abs(y) / 12), 1, 1e-9, `${deg}°`);
+        }
+    });
+
     it('writes coordinates in degrees and minutes', () => {
         const lat = nautic.formatCoordinate(54.5, 'lat', false);
         const lon = nautic.formatCoordinate(-17.76, 'lon', true);

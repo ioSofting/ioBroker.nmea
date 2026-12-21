@@ -56,12 +56,14 @@ import {
     formatCoordinate,
     formatNum,
     haversine,
+    labelDistance,
     M_PER_NM,
     movePoint,
     normDeg,
     pad3,
     polar,
     sectorPath,
+    windArrow,
 } from './nautic';
 import { NmeaElement, SYSTEM_CONFIG } from './NmeaElement';
 import { loadTrack, thinTrack, type TrackPoint } from './track';
@@ -104,7 +106,7 @@ const KEY_STEP = 60;
 const BOAT_PATH = 'M 0 -22 C 8 -12 10 0 9 15 Q 0 19 -9 15 C -10 0 -8 -12 0 -22 Z';
 
 type PlotterWord = WordKey | ChartWordKey;
-type LayerName = 'depths' | 'seamarks' | 'ais' | 'route' | 'track' | 'rings';
+type LayerName = 'depths' | 'seamarks' | 'ais' | 'route' | 'track' | 'wind' | 'rings';
 type MapName = 'chart' | 'street' | 'satellite';
 
 const LAYER_WORDS: [LayerName, PlotterWord][] = [
@@ -113,6 +115,7 @@ const LAYER_WORDS: [LayerName, PlotterWord][] = [
     ['ais', 'aisTargets'],
     ['route', 'route'],
     ['track', 'track'],
+    ['wind', 'windArrow'],
     ['rings', 'rangeRings'],
 ];
 
@@ -710,6 +713,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             ais: settings.showAis ?? true,
             route: true,
             track: true,
+            wind: settings.showWind ?? true,
             rings: settings.showRings ?? false,
         };
         return this.#layers[name] ?? configured[name];
@@ -1090,17 +1094,19 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         );
     }
 
-    #renderShips(view: ChartView, ships: Ship[], colors: ChartColors): JSX.Element | null {
+    /** The ships, and between them the arrow of the wind: it never covers one that comes too close */
+    #renderShips(view: ChartView, ships: Ship[], colors: ChartColors, wind: JSX.Element | null): JSX.Element | null {
         this.#drawnShips = [];
         if (!this.#isLayerOn('ais')) {
-            return null;
+            return wind;
         }
         const selected = this.#selection?.kind === 'ship' ? this.#selection.mmsi : '';
         const visible = ships
             .map(ship => ({ ...ship, at: view.toScreen(ship.target) }))
             .filter(({ at }) => at.x > -60 && at.y > -60 && at.x < view.w + 60 && at.y < view.h + 60);
         const drawn: JSX.Element[] = [];
-        // the dangerous ones last, on top of the others
+        const dangerous: JSX.Element[] = [];
+        // the most urgent one last, on top of the others
         for (const { target, risk, at } of visible.reverse()) {
             this.#drawnShips.push({ mmsi: target.mmsi, at });
             const isShip = target.cls !== 'AtoN' && target.cls !== 'SAR';
@@ -1112,7 +1118,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                       movePoint(target.lat, target.lon, target.cog, target.sog * this.#vectorHours * M_PER_NM),
                   )
                 : null;
-            drawn.push(
+            (risk ? dangerous : drawn).push(
                 <g key={target.mmsi}>
                     {to ? (
                         <line
@@ -1162,7 +1168,69 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                 </g>,
             );
         }
-        return <g>{drawn}</g>;
+        return (
+            <g>
+                {drawn}
+                {wind}
+                {dangerous}
+            </g>
+        );
+    }
+
+    /** The true wind at the boat, as chart plotters show it: an arrow that blows at the boat, at its end the TWS */
+    #renderWindArrow(view: ChartView, boat: Boat): JSX.Element | null {
+        if (!boat.pos || boat.twd === null || !this.#isLayerOn('wind')) {
+            return null;
+        }
+        const at = view.toScreen(boat.pos);
+        const from = boat.twd + view.rotation;
+        // smaller on a small chart
+        const scale = Math.min(1, Math.max(0.6, Math.min(view.w, view.h) / 400));
+        const { path, tail } = windArrow(boat.tws, 30);
+        const speed = formatNum(boat.tws, 1, this.isFloatComma);
+        const width = 58 + speed.length * 9;
+        const height = 24;
+        const label = polar(at.x, at.y, (tail + 4 + labelDistance(width, height, from)) * scale, from);
+        return (
+            <g className="wind-arrow">
+                <path
+                    d={path}
+                    transform={`translate(${at.x} ${at.y}) rotate(${from}) scale(${scale})`}
+                    fill={TRUE_WIND}
+                    stroke="#0B1218"
+                    strokeWidth={1.5}
+                    strokeLinejoin="round"
+                />
+                {boat.tws === null ? null : (
+                    <g transform={`translate(${label.x} ${label.y}) scale(${scale})`}>
+                        <rect
+                            x={-width / 2}
+                            y={-height / 2}
+                            width={width}
+                            height={height}
+                            rx={5}
+                            fill="#0B1218"
+                            fillOpacity={0.86}
+                        />
+                        <text
+                            y={6}
+                            fill={TRUE_WIND}
+                            fontSize={11}
+                            textAnchor="middle"
+                        >
+                            {'TWS '}
+                            <tspan
+                                fontSize={16}
+                                fontWeight={700}
+                            >
+                                {speed}
+                            </tspan>
+                            {' kn'}
+                        </text>
+                    </g>
+                )}
+            </g>
+        );
     }
 
     #renderBoat(view: ChartView, boat: Boat, colors: ChartColors): JSX.Element | null {
@@ -1613,7 +1681,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                             {this.#renderTrack(view, boat, colors)}
                             {this.#renderRoute(view, boat, nav, colors)}
                             {this.#renderSelection(view, boat, ships, colors)}
-                            {this.#renderShips(view, ships, colors)}
+                            {this.#renderShips(view, ships, colors, this.#renderWindArrow(view, boat))}
                             {this.#renderBoat(view, boat, colors)}
                         </>
                     ) : null}

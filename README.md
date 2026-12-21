@@ -144,6 +144,8 @@ the chart plotter exists only as a web component:
 - **Route**: the active route and waypoint that the plotter or the navigation software sends on the bus (PGN 129284 and 129285).
 - **Track**: the way since the page was opened, and before that from the default history instance if it logs
   `gnssPositionData.latitude` and `gnssPositionData.longitude`.
+- **Wind**: the yellow arrow at the boat shows the true wind: it points where the wind blows to and is the wider, the stronger it is.
+  At its end stands the speed (TWS).
 - **Tap** a ship for its data with CPA and TCPA, or the water for position, bearing, distance and depth on the chart. The compass
   switches between north up and course up; two fingers or the mouse wheel change the range.
 - Values that the bus no longer sends are shown as `—` after 90 seconds (with the default settings of the instance), all of them
@@ -166,7 +168,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 -->
 ## Changelog
 ### **WORK IN PROGRESS**
-- (@ioSofting) New web component `iob-nmea-chart-plotter`: a sea chart with depths, sea marks, route, track and AIS targets with collision warning (CPA/TCPA), and beside it depth, speed, course, wind and the way to the waypoint
+- (@ioSofting) New web component `iob-nmea-chart-plotter`: a sea chart with depths, sea marks, route, track, an arrow of the true wind at the boat and AIS targets with collision warning (CPA/TCPA), and beside it depth, speed, course, wind and the way to the waypoint
 
 ### 3.4.2 (2026-12-17)
 - (@GermanBluefox) Commands to the media player, the autopilot and the anchor alarm are confirmed with ack

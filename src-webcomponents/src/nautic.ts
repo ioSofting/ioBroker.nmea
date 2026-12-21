@@ -281,6 +281,42 @@ export function beaufort(knots: number | null): number | null {
     return Math.min(12, Math.round((Math.max(0, knots) / MS_TO_KN / 0.836) ** (2 / 3)));
 }
 
+/** The arrow of the wind has its full size from this wind speed on, kn */
+const FULL_ARROW_KN = 40;
+
+/**
+ * The arrow of the wind at the boat, for a wind from the north: it lies above the boat and points down at it. The
+ * stronger the wind, the wider and longer it is.
+ *
+ * @param knots the wind speed; without one the arrow is as small as in a calm
+ * @param gap from the middle of the boat to the tip
+ * @returns the path around the middle of the boat, and how far the other end is away from there
+ */
+export function windArrow(knots: number | null, gap: number): { path: string; tail: number } {
+    const force = Math.min(Math.max(knots || 0, 0), FULL_ARROW_KN) / FULL_ARROW_KN;
+    const shaft = 1.5 + 7.5 * force;
+    const head = shaft + 5 + 2 * force;
+    const neck = gap + 12 + 10 * force;
+    const tail = gap + 36 + 32 * force;
+    return {
+        path: `M 0 ${-gap} L ${head} ${-neck} L ${shaft} ${-neck} L ${shaft} ${-tail} L ${-shaft} ${-tail} L ${-shaft} ${-neck} L ${-head} ${-neck} Z`,
+        tail,
+    };
+}
+
+/**
+ * How far the middle of a label lies behind the end of an arrow, so that the two only just do not touch
+ *
+ * @param width width of the label
+ * @param height height of the label
+ * @param deg the direction of the arrow on the screen
+ */
+export function labelDistance(width: number, height: number, deg: number): number {
+    const sin = Math.abs(Math.sin(deg * DEG_TO_RAD));
+    const cos = Math.abs(Math.cos(deg * DEG_TO_RAD));
+    return Math.min(sin ? width / 2 / sin : Infinity, cos ? height / 2 / cos : Infinity);
+}
+
 /** A coordinate as on a sea chart: degrees and minutes, `54°24.350' N` */
 export function formatCoordinate(val: number, axis: 'lat' | 'lon', comma: boolean): string {
     const letter = axis === 'lat' ? (val < 0 ? 'S' : 'N') : val < 0 ? 'W' : 'E';

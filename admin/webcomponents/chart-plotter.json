@@ -468,6 +468,36 @@
                     "zh-cn": "最近几小时的航迹。默认历史实例记录 gnssPositionData 的纬度和经度时可用。0：不显示。"
                 }
             },
+            "showWind": {
+                "type": "checkbox",
+                "default": true,
+                "label": {
+                    "en": "Show the wind arrow",
+                    "de": "Windpfeil anzeigen",
+                    "ru": "Показывать стрелку ветра",
+                    "pt": "Mostrar a seta do vento",
+                    "nl": "Windpijl tonen",
+                    "fr": "Afficher la flèche du vent",
+                    "it": "Mostra la freccia del vento",
+                    "es": "Mostrar la flecha del viento",
+                    "pl": "Pokaż strzałkę wiatru",
+                    "uk": "Показувати стрілку вітру",
+                    "zh-cn": "显示风向箭头"
+                },
+                "help": {
+                    "en": "The true wind at the boat: the arrow points where it blows to and is the wider, the stronger it is; beside it the TWS.",
+                    "de": "Der wahre Wind am Boot: Der Pfeil zeigt, wohin er weht, und ist umso breiter, je stärker er ist; daneben steht die TWS.",
+                    "ru": "Истинный ветер у судна: стрелка показывает, куда он дует, и тем шире, чем он сильнее; рядом указана TWS.",
+                    "pt": "O vento real junto ao barco: a seta aponta para onde sopra e é tanto mais larga quanto mais forte for; ao lado está a TWS.",
+                    "nl": "De ware wind bij de boot: de pijl wijst waar hij heen waait en is breder naarmate hij sterker is; ernaast staat de TWS.",
+                    "fr": "Le vent réel au bateau : la flèche montre où il souffle et est d'autant plus large qu'il est fort ; à côté figure la TWS.",
+                    "it": "Il vento reale alla barca: la freccia indica dove soffia ed è tanto più larga quanto più è forte; accanto c’è la TWS.",
+                    "es": "El viento real junto al barco: la flecha señala hacia dónde sopla y es más ancha cuanto más fuerte es; al lado está la TWS.",
+                    "pl": "Wiatr rzeczywisty przy łodzi: strzałka wskazuje, dokąd wieje, i jest tym szersza, im jest silniejszy; obok podano TWS.",
+                    "uk": "Істинний вітер біля судна: стрілка показує, куди він дме, і тим ширша, чим він сильніший; поруч указано TWS.",
+                    "zh-cn": "船边的真风：箭头指向风吹去的方向，风越大箭头越宽；旁边显示 TWS。"
+                }
+            },
             "showRings": {
                 "type": "checkbox",
                 "default": false,
