@@ -8,7 +8,7 @@
         "@emotion/styled": "^11.14.1",
         "@hello-pangea/dnd": "^18.0.1",
         "@iobroker/gui-components": "^10.4.15",
-        "@iobroker/types-vis-2": "~2.20.18",
+        "@iobroker/types-vis-2": "~2.20.19",
         "@module-federation/runtime": "^2.9.7",
         "@module-federation/vite": "1.26.0",
         "@mui/icons-material": "^9.6.0",
