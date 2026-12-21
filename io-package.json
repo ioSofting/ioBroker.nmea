@@ -1,0 +1,646 @@
+{
+  "common": {
+    "name": "nmea",
+    "version": "3.4.2",
+    "news": {
+      "3.4.2": {
+        "en": "Commands to the media player, the autopilot and the anchor alarm are confirmed with ack",
+        "de": "Befehle für Media Player, Autopilot und Ankeralarm werden mit Ack bestätigt",
+        "ru": "Команды медиаплееру, автопилоту и тревоге якоря подтверждаются нажатием кнопки ack",
+        "pt": "Comandos para o media player, piloto automático e alarme âncora são confirmados com ack",
+        "nl": "Opdrachten naar de mediaspeler, de stuurautomaat en het ankeralarm worden bevestigd met ack",
+        "fr": "Les commandes du lecteur multimédia, du pilote automatique et de l'ancre sont confirmées par ack",
+        "it": "I comandi al lettore multimediale, all'autopilota e all'ancoraggio sono confermati",
+        "es": "Los comandos al reproductor multimedia, al piloto automático y a la alarma de anclaje se confirman con ack",
+        "pl": "Polecenia do odtwarzacza multimedialnego, autopilota i alarmu kotwiczenia są potwierdzane za pomocą ack",
+        "uk": "Команди на медіаплеєр, автопілот і якірна сигналізація підтверджуються за допомогою ack",
+        "zh-cn": "使用 ack 确认对媒体播放器、自动驾驶仪和锚点警报的命令"
+      },
+      "3.4.1": {
+        "en": "devices: the AIS radar widget can be shown as 2×2 tile and over the whole width of the page (one or two rows high; the full width needs devices >= 4.4.3)",
+        "de": "devices: Das Widget „AIS-Radar“ kann als 2×2-Kachel und über die ganze Breite der Seite angezeigt werden (eine oder zwei Reihen hoch; die volle Breite braucht devices >= 4.4.3)",
+        "ru": "devices: виджет «AIS-радар» можно показывать плиткой 2×2 и на всю ширину страницы (высотой в один или два ряда; для полной ширины нужен devices >= 4.4.3)",
+        "pt": "devices: o widget do radar AIS pode ser mostrado como bloco 2×2 e em toda a largura da página (uma ou duas linhas de altura; a largura total precisa do devices >= 4.4.3)",
+        "nl": "devices: de AIS-radarwidget kan als tegel van 2×2 en over de volle breedte van de pagina worden getoond (een of twee rijen hoog; de volle breedte vereist devices >= 4.4.3)",
+        "fr": "devices : le widget du radar AIS peut être affiché en tuile 2×2 et sur toute la largeur de la page (une ou deux rangées de haut ; la pleine largeur nécessite devices >= 4.4.3)",
+        "it": "devices: il widget del radar AIS può essere mostrato come riquadro 2×2 e su tutta la larghezza della pagina (alto una o due righe; la larghezza intera richiede devices >= 4.4.3)",
+        "es": "devices: el widget del radar AIS puede mostrarse como mosaico de 2×2 y en todo el ancho de la página (de una o dos filas de alto; el ancho completo requiere devices >= 4.4.3)",
+        "pl": "devices: widżet radaru AIS można wyświetlić jako kafelek 2×2 i na całej szerokości strony (wysoki na jeden lub dwa rzędy; pełna szerokość wymaga devices >= 4.4.3)",
+        "uk": "devices: віджет «AIS-радар» можна показувати плиткою 2×2 і на всю ширину сторінки (заввишки в один або два ряди; для повної ширини потрібен devices >= 4.4.3)",
+        "zh-cn": "devices：AIS 雷达小部件可以显示为 2×2 磁贴，也可以占满页面的整个宽度（一行或两行高；整个宽度需要 devices >= 4.4.3）"
+      },
+      "3.4.0": {
+        "en": "admin shows which states the instance uses (message `getStateUsages`): the sources of the simulation, the auxiliary position of the anchor alarm and the chain length of the anchor tracker",
+        "de": "admin zeigt, welche Datenpunkte die Instanz nutzt (Nachricht `getStateUsages`): die Quellen der Simulation, die Hilfsposition des Ankeralarms und die Kettenlänge des Anker-Trackers",
+        "ru": "admin показывает, какие состояния использует экземпляр (сообщение `getStateUsages`): источники имитации, вспомогательную позицию якорной тревоги и длину цепи трекера якоря",
+        "pt": "o admin mostra que estados a instância usa (mensagem `getStateUsages`): as fontes da simulação, a posição auxiliar do alarme da âncora e o comprimento da corrente do rastreador da âncora",
+        "nl": "admin toont welke states de instantie gebruikt (bericht `getStateUsages`): de bronnen van de simulatie, de hulppositie van het ankeralarm en de kettinglengte van de ankertracker",
+        "fr": "admin indique les états utilisés par l'instance (message `getStateUsages`) : les sources de la simulation, la position auxiliaire de l'alarme d'ancre et la longueur de chaîne du suivi de l'ancre",
+        "it": "admin mostra quali stati usa l'istanza (messaggio `getStateUsages`): le sorgenti della simulazione, la posizione ausiliaria dell'allarme àncora e la lunghezza della catena del tracker dell'àncora",
+        "es": "admin muestra qué estados usa la instancia (mensaje `getStateUsages`): las fuentes de la simulación, la posición auxiliar de la alarma de fondeo y la longitud de cadena del seguimiento del ancla",
+        "pl": "admin pokazuje, których stanów używa instancja (komunikat `getStateUsages`): źródła symulacji, pozycję pomocniczą alarmu kotwicznego i długość łańcucha trackera kotwicy",
+        "uk": "admin показує, які стани використовує екземпляр (повідомлення `getStateUsages`): джерела імітації, допоміжну позицію якірної тривоги та довжину ланцюга трекера якоря",
+        "zh-cn": "admin 显示实例使用了哪些状态（消息 `getStateUsages`）：模拟的数据源、锚报警的辅助位置以及锚跟踪器的锚链长度"
+      },
+      "3.3.2": {
+        "en": "Signal K: the values of the NMEA 2000 PGNs reach the Signal K server again. The mappers read the fields by their canboat names (`Speed Water Referenced`), but canboatjs delivers them by their ids (`speedWaterReferenced`), so no PGN gave a value. Also fixed: the wind with the references \"True (ground referenced to North)\", \"True (water referenced)\" and \"True (boat referenced)\" (now `angleTrueGround`), the date as ISO date, the fuel rate in m³/s, the tank capacity in m³, the tank types with the names of Signal K (`freshWater`, `wasteWater`, ...), the humidity as `relativeHumidity` and the trim as ratio in `drive.trimState`",
+        "de": "Signal K: Die Werte der NMEA-2000-PGNs erreichen den Signal-K-Server wieder. Die Mapper lasen die Felder unter ihren canboat-Namen (`Speed Water Referenced`), canboatjs liefert sie aber unter ihren IDs (`speedWaterReferenced`), daher lieferte kein PGN einen Wert. Außerdem korrigiert: der Wind mit den Referenzen \"True (ground referenced to North)\", \"True (water referenced)\" und \"True (boat referenced)\" (jetzt `angleTrueGround`), das Datum als ISO-Datum, der Verbrauch in m³/s, die Tankkapazität in m³, die Tanktypen mit den Namen von Signal K (`freshWater`, `wasteWater`, ...), die Feuchte als `relativeHumidity` und der Trimm als Anteil in `drive.trimState`",
+        "ru": "Signal K: значения PGN NMEA 2000 снова поступают на сервер Signal K. Преобразователи читали поля по их именам в canboat (`Speed Water Referenced`), а canboatjs отдаёт их по идентификаторам (`speedWaterReferenced`), поэтому ни один PGN не давал значения. Также исправлено: ветер с опорами \"True (ground referenced to North)\", \"True (water referenced)\" и \"True (boat referenced)\" (теперь `angleTrueGround`), дата в формате ISO, расход топлива в м³/с, ёмкость бака в м³, типы баков с именами Signal K (`freshWater`, `wasteWater`, ...), влажность как `relativeHumidity` и дифферент как доля в `drive.trimState`",
+        "pt": "Signal K: os valores dos PGNs NMEA 2000 voltam a chegar ao servidor Signal K. Os mapeadores liam os campos pelos nomes do canboat (`Speed Water Referenced`), mas o canboatjs entrega-os pelos ids (`speedWaterReferenced`), por isso nenhum PGN dava um valor. Também corrigido: o vento com as referências \"True (ground referenced to North)\", \"True (water referenced)\" e \"True (boat referenced)\" (agora `angleTrueGround`), a data como data ISO, o consumo de combustível em m³/s, a capacidade do tanque em m³, os tipos de tanque com os nomes do Signal K (`freshWater`, `wasteWater`, ...), a humidade como `relativeHumidity` e o trim como fração em `drive.trimState`",
+        "nl": "Signal K: de waarden van de NMEA 2000-PGN's bereiken de Signal K-server weer. De mappers lazen de velden op hun canboat-namen (`Speed Water Referenced`), maar canboatjs levert ze op hun id's (`speedWaterReferenced`), dus geen enkele PGN gaf een waarde. Ook opgelost: de wind met de referenties \"True (ground referenced to North)\", \"True (water referenced)\" en \"True (boat referenced)\" (nu `angleTrueGround`), de datum als ISO-datum, het brandstofverbruik in m³/s, de tankinhoud in m³, de tanktypes met de namen van Signal K (`freshWater`, `wasteWater`, ...), de luchtvochtigheid als `relativeHumidity` en de trim als verhouding in `drive.trimState`",
+        "fr": "Signal K : les valeurs des PGN NMEA 2000 parviennent de nouveau au serveur Signal K. Les mappeurs lisaient les champs par leurs noms canboat (`Speed Water Referenced`), mais canboatjs les fournit par leurs identifiants (`speedWaterReferenced`), donc aucune PGN ne donnait de valeur. Également corrigé : le vent avec les références \"True (ground referenced to North)\", \"True (water referenced)\" et \"True (boat referenced)\" (désormais `angleTrueGround`), la date au format ISO, la consommation de carburant en m³/s, la capacité des réservoirs en m³, les types de réservoir avec les noms de Signal K (`freshWater`, `wasteWater`, ...), l'humidité en `relativeHumidity` et le trim en proportion dans `drive.trimState`",
+        "it": "Signal K: i valori dei PGN NMEA 2000 arrivano di nuovo al server Signal K. I mapper leggevano i campi con i nomi di canboat (`Speed Water Referenced`), ma canboatjs li fornisce con i loro id (`speedWaterReferenced`), quindi nessun PGN dava un valore. Corretti anche: il vento con i riferimenti \"True (ground referenced to North)\", \"True (water referenced)\" e \"True (boat referenced)\" (ora `angleTrueGround`), la data come data ISO, il consumo di carburante in m³/s, la capacità dei serbatoi in m³, i tipi di serbatoio con i nomi di Signal K (`freshWater`, `wasteWater`, ...), l'umidità come `relativeHumidity` e il trim come rapporto in `drive.trimState`",
+        "es": "Signal K: los valores de los PGN NMEA 2000 vuelven a llegar al servidor Signal K. Los mapeadores leían los campos por sus nombres de canboat (`Speed Water Referenced`), pero canboatjs los entrega por sus ids (`speedWaterReferenced`), así que ningún PGN daba un valor. También corregido: el viento con las referencias \"True (ground referenced to North)\", \"True (water referenced)\" y \"True (boat referenced)\" (ahora `angleTrueGround`), la fecha como fecha ISO, el consumo de combustible en m³/s, la capacidad del tanque en m³, los tipos de tanque con los nombres de Signal K (`freshWater`, `wasteWater`, ...), la humedad como `relativeHumidity` y el trimado como proporción en `drive.trimState`",
+        "pl": "Signal K: wartości PGN NMEA 2000 znów docierają do serwera Signal K. Mappery odczytywały pola po ich nazwach z canboat (`Speed Water Referenced`), a canboatjs dostarcza je po identyfikatorach (`speedWaterReferenced`), więc żaden PGN nie dawał wartości. Poprawiono też: wiatr z odniesieniami \"True (ground referenced to North)\", \"True (water referenced)\" i \"True (boat referenced)\" (teraz `angleTrueGround`), datę jako datę ISO, zużycie paliwa w m³/s, pojemność zbiornika w m³, typy zbiorników z nazwami Signal K (`freshWater`, `wasteWater`, ...), wilgotność jako `relativeHumidity` i trym jako ułamek w `drive.trimState`",
+        "uk": "Signal K: значення PGN NMEA 2000 знову надходять на сервер Signal K. Перетворювачі читали поля за їхніми назвами в canboat (`Speed Water Referenced`), а canboatjs віддає їх за ідентифікаторами (`speedWaterReferenced`), тому жоден PGN не давав значення. Також виправлено: вітер з опорами \"True (ground referenced to North)\", \"True (water referenced)\" і \"True (boat referenced)\" (тепер `angleTrueGround`), дата у форматі ISO, витрата пального в м³/с, місткість бака в м³, типи баків з назвами Signal K (`freshWater`, `wasteWater`, ...), вологість як `relativeHumidity` і диферент як частка в `drive.trimState`",
+        "zh-cn": "Signal K：NMEA 2000 PGN 的值重新送达 Signal K 服务器。映射器按 canboat 名称（`Speed Water Referenced`）读取字段，而 canboatjs 按 ID（`speedWaterReferenced`）提供字段，因此没有任何 PGN 产生值。另外修复：参考为 \"True (ground referenced to North)\"、\"True (water referenced)\" 和 \"True (boat referenced)\"（现为 `angleTrueGround`）的风，ISO 格式的日期，以 m³/s 计的油耗，以 m³ 计的油箱容量，采用 Signal K 名称的油箱类型（`freshWater`、`wasteWater` 等），作为 `relativeHumidity` 的湿度，以及作为比例写入 `drive.trimState` 的纵倾"
+      },
+      "3.3.1": {
+        "en": "A water depth of more than 11 km in PGN 128267 is no measurement (an echo sounder that finds no bottom sends e.g. 0xFFFFFFFC × 0.01 m = 42 949 672.92 m, which canboat decodes): `waterDepth.depth` and `waterDepth.waterDepthTrue` are set to null instead of 42 949 673 m, and the anchor tracker does not use it",
+        "de": "Eine Wassertiefe von mehr als 11 km in PGN 128267 ist kein Messwert (ein Echolot, das keinen Grund findet, sendet z. B. 0xFFFFFFFC × 0,01 m = 42 949 672,92 m, was canboat dekodiert): `waterDepth.depth` und `waterDepth.waterDepthTrue` werden auf null gesetzt statt auf 42 949 673 m, und der Anker-Tracker verwendet den Wert nicht",
+        "ru": "Глубина более 11 км в PGN 128267 — не измерение (эхолот, не находящий дна, передаёт, например, 0xFFFFFFFC × 0,01 м = 42 949 672,92 м, что декодирует canboat): `waterDepth.depth` и `waterDepth.waterDepthTrue` получают значение null вместо 42 949 673 м, и трекер якоря его не использует",
+        "pt": "Uma profundidade de mais de 11 km no PGN 128267 não é uma medição (uma sonda que não encontra o fundo envia, p. ex., 0xFFFFFFFC × 0,01 m = 42 949 672,92 m, que o canboat descodifica): `waterDepth.depth` e `waterDepth.waterDepthTrue` passam a null em vez de 42 949 673 m, e o rastreador da âncora não o usa",
+        "nl": "Een waterdiepte van meer dan 11 km in PGN 128267 is geen meting (een dieptemeter die geen bodem vindt, stuurt bijv. 0xFFFFFFFC × 0,01 m = 42 949 672,92 m, wat canboat decodeert): `waterDepth.depth` en `waterDepth.waterDepthTrue` worden op null gezet in plaats van 42 949 673 m, en de ankertracker gebruikt de waarde niet",
+        "fr": "Une profondeur de plus de 11 km dans la PGN 128267 n'est pas une mesure (un sondeur qui ne trouve pas le fond envoie p. ex. 0xFFFFFFFC × 0,01 m = 42 949 672,92 m, que canboat décode) : `waterDepth.depth` et `waterDepth.waterDepthTrue` passent à null au lieu de 42 949 673 m, et le suivi de l'ancre ne l'utilise pas",
+        "it": "Una profondità di oltre 11 km nel PGN 128267 non è una misura (un ecoscandaglio che non trova il fondo invia ad es. 0xFFFFFFFC × 0,01 m = 42 949 672,92 m, che canboat decodifica): `waterDepth.depth` e `waterDepth.waterDepthTrue` vengono impostati a null invece di 42 949 673 m, e il tracker dell'ancora non lo usa",
+        "es": "Una profundidad de más de 11 km en el PGN 128267 no es una medición (una sonda que no encuentra el fondo envía p. ej. 0xFFFFFFFC × 0,01 m = 42 949 672,92 m, que canboat decodifica): `waterDepth.depth` y `waterDepth.waterDepthTrue` pasan a null en lugar de 42 949 673 m, y el seguimiento del ancla no lo usa",
+        "pl": "Głębokość ponad 11 km w PGN 128267 nie jest pomiarem (echosonda, która nie znajduje dna, wysyła np. 0xFFFFFFFC × 0,01 m = 42 949 672,92 m, co canboat dekoduje): `waterDepth.depth` i `waterDepth.waterDepthTrue` otrzymują null zamiast 42 949 673 m, a tracker kotwicy jej nie używa",
+        "uk": "Глибина понад 11 км у PGN 128267 — не вимірювання (ехолот, який не знаходить дна, надсилає, наприклад, 0xFFFFFFFC × 0,01 м = 42 949 672,92 м, що декодує canboat): `waterDepth.depth` і `waterDepth.waterDepthTrue` отримують null замість 42 949 673 м, і трекер якоря її не використовує",
+        "zh-cn": "PGN 128267 中超过 11 千米的水深不是测量值（测深仪找不到海底时会发送例如 0xFFFFFFFC × 0.01 米 = 42 949 672.92 米，canboat 会将其解码）：`waterDepth.depth` 和 `waterDepth.waterDepthTrue` 设为 null，而不是 42 949 673 米，锚跟踪器也不再使用该值"
+      },
+      "3.3.0": {
+        "en": "Yacht Devices gateway over TCP: the simulated data (temperature, humidity, pressure, tanks) is sent one frame at a time, because the gateway sometimes cut off the start of a frame when several came at once and put frames with a broken CAN ID and priority 0 on the bus (logged as unknown PGNs 0, 512, 3328, 61969, 64776–64780 from the gateway's address)\nThe warning about an unknown PGN names the sender's address, the manufacturer of a proprietary PGN and the data bytes\nUpdated the packages\nAdded state `mediaPlayer.unreachable` with role `indicator.maintenance.unreach` for the Fusion media player (#444)\nThe Raymarine PGNs 130934/130935 (AIS Class B static data, the same as 129809/129810) and 65396 (AIS transmitter status) are decoded and no longer cause warnings; they get no states",
+        "de": "Yacht Devices Gateway über TCP: Die simulierten Daten (Temperatur, Feuchte, Druck, Tanks) werden Bild für Bild gesendet, weil das Gateway manchmal mehrere Frames auf einmal abbricht und Frames mit defekter CAN-ID und Priorität 0 auf den Bus legt (als unbekannte PGNs 0, 512, 3328, 61969, 64776—64780 von der Gateway-Adresse)\nDie Warnung vor einem unbekannten PGN nennt Absenderadresse, Hersteller und Datenbytes\nPakete aktualisiert\nStatus `MediaPlayer.unreachable` mit Rolle `indicator.maintenance.unreach` für Fusion Media Player hinzugefügt (#444)\nDie Raymarine-PGNs 130934/130935 (AIS Class B, wie 129809/129810) und 65396 (AIS-Senderstatus) sind dekodiert und geben keine Warnungen mehr ab.",
+        "ru": "Шлюз Yacht Devices через TCP: смоделированные данные (температура, влажность, давление, резервуары) отправляются по одному кадру за раз, потому что шлюз иногда прерывает начало кадра, когда приходит сразу несколько кадров, и помещает в шину кадры со сломанным CAN ID и приоритетом 0 (зарегистрированные как неизвестные PGN 0, 512, 3328, 61969, 64776—64780 с адреса шлюза)\nВ предупреждении о неизвестном PGN указываются адрес отправителя, производитель проприетарного PGN и байты данных\nОбновлены пакеты\nДобавлено состояние «MediaPlayer.Unreachable» с ролью «indicator.maintenance.unreach» для медиаплеера Fusion (#444)\nPGNs Raymarine 130934/130935 (статические данные AIS класса B, такие же, как 129809/129810) и 65396 (состояние передатчика AIS) декодированы и больше не вызывают предупреждений; они не получают никаких состояний",
+        "pt": "Gateway da Yacht Devices via TCP: os dados simulados (temperatura, umidade, pressão, tanques) são enviados um quadro por vez, porque o gateway às vezes corta o início de um quadro quando vários chegam ao mesmo tempo e coloca quadros com CAN ID e prioridade 0 quebrados no barramento (registrados como PGNs 0, 512, 3328, 61969, 64776—64780 do endereço do gateway)\nO aviso sobre um PGN desconhecido indica o endereço do remetente, o fabricante do PGN e os bytes de dados\nAtualizou os pacotes\nAdicionado o estado `mediaPlayer.unreachable` com a função `indicator.maintenance.unreach` para o Fusion Media Player (#444)\nOs PGNs 130934/130935 da Raymarine (dados estáticos de classe B, iguais a 129809/129810) e 65396 (status do transmissor AIS) são decodificados e não emitem nenhum estado",
+        "nl": "Gateway voor jachtapparaten via TCP: de gesimuleerde gegevens (temperatuur, vochtigheid, druk, tanks) worden frame voor frame verzonden, omdat de gateway soms het begin van een frame afsnijdt wanneer er meerdere tegelijk binnenkomen en frames met een kapotte CAN-ID en prioriteit 0 op de bus zet (geregistreerd als onbekende PGN's 0, 512, 3328, 61969, 64776—64780 op basis van het adres van de gateway)\nDe waarschuwing over een onbekende PGN noemt het adres van de afzender, de fabrikant van een gepatenteerd PGN en de databytes\nDe pakketten zijn bijgewerkt\nStaat `MediaPlayer.unreachable` toegevoegd met de rol `indicator.maintenance.unreach` voor de Fusion mediaspeler (#444)\nDe Raymarine PGN's 130934/130935 (statische gegevens van AIS klasse B, dezelfde als 129809/129810) en 65396 (AIS-zenderstatus) worden gedecodeerd en geven niet langer waarschuwingen; ze krijgen geen statussen",
+        "fr": "Passerelle Yacht Devices via TCP : les données simulées (température, humidité, pression, réservoirs) sont envoyées image par image, car la passerelle interrompt parfois le début d'une image alors que plusieurs arrivaient à la fois et plaçait des images avec un identifiant CAN cassé et une priorité 0 sur le bus (enregistrées comme PGN inconnus 0, 512, 3328, 61969, 64776—64780 selon l'adresse de la passerelle)\nL'avertissement concernant un PGN inconnu indique l'adresse de l'expéditeur, le fabricant du PGN propriétaire et les octets\nA mis à jour les packages\nAjout de l'état « MediaPlayer.Unreachable » avec le rôle « indicator.maintenance.unreach » pour le lecteur Fusion (#444)\nLes PGN Raymarine 130934/130935 (données statiques AIS classe B, comme 129809/129810) et 65396 (état de l'émetteur AIS) sont décodés et n'émettent plus d'alerte ; ils n'obtiennent aucun état",
+        "it": "Yacht Devices gateway su TCP: i dati simulati (temperatura, umidità, pressione, serbatoi) vengono inviati un frame alla volta, perché il gateway a volte interrompe l'inizio di un frame quando ne arrivano più e inserisce sul bus frame con ID CAN e priorità 0 non funzionanti (registrati come PGN sconosciuti 0, 512, 3328, 61969, 64776—64780 dall'indirizzo del gateway)\nL'avviso su un PGN sconosciuto indica l'indirizzo del mittente, il produttore del PGN proprietario e i byte\nAggiornati i pacchi\nAggiunto lo stato «MediaPlayer.unreachable» con ruolo «indicator.maintenance.unreach» per Fusion media player (#444)\nI PGN Raymarine 130934/130935 (dati statici AIS Classe B, uguali a 129809/129810) e 65396 (stato del trasmettitore AIS) sono decodificati e non causano più avvisi",
+        "es": "Puerta de enlace de Yacht Devices por TCP: los datos simulados (temperatura, humedad, presión, tanques) se envían cuadro a cuadro, ya que la puerta de enlace a veces corta el inicio de un cuadro cuando llegan varios a la vez y coloca marcos con un CAN ID roto y una prioridad 0 en el bus (registrados como PGN desconocidos 0, 512, 3328, 61969, 64776—64780 desde la dirección de la puerta de enlace)\nLa advertencia sobre un PGN desconocido indica la dirección del remitente, el fabricante de un PGN patentado y los bytes de datos\nActualizó los paquetes\nSe ha añadido el estado `MediaPlayer.Unalcanzable` con el rol `indicator.maintenance.unreach` para el reproductor Fusion (#444)\nLos PGN 130934/130935 (datos estáticos AIS de clase B, igual que 129809/129810) y 65396 (estado del transmisor AIS) de Raymarine están decodificados y ya no dan avisos; no reciben estados",
+        "pl": "Brama urządzeń jachtowych przez TCP: symulowane dane (temperatura, wilgotność, ciśnienie, zbiorniki) są wysyłane jedna klatka na raz, ponieważ bramka czasami odcina początek ramki, gdy kilka przychodziło jednocześnie i umieszcza ramki z uszkodzonym identyfikatorem CAN i priorytetem 0 na magistrali (rejestrowane jako nieznane PGN 0, 512, 3328, 61969, 64776—64780 z adresu bramy)\nOstrzeżenie o nieznanym PGN określa adres nadawcy, producenta zastrzeżonego PGN i bajty danych\nZaktualizowano pakiety\nDodano stan `MediaPlayer.unreachable` z rolą `indicator.mainance.unreach` dla odtwarzacza multimedialnego Fusion (#444)\nRaymarine PGNs 130934/130935 (dane statyczne AIS klasy B, takie same jak 129809/129810) i 65396 (status nadajnika AIS) są dekodowane i nie powodują już ostrzeżeń; nie otrzymują stanów",
+        "uk": "Шлюз яхтових пристроїв через TCP: імітовані дані (температура, вологість, тиск, резервуари) надсилаються по одному кадру за раз, оскільки шлюз іноді відключає початок кадру, коли кілька приходили відразу, і ставив кадри з порушеним ідентифікатором CAN та пріоритетом 0 на шину (реєструються як невідомі PGN 0, 512, 3328, 61969, 64776—64780 з адреси шлюзу)\nПопередження про невідомий PGN називає адресу відправника, виробника фірмового PGN та байти даних\nОновлено пакети\nДодано стан `MediaPlayer.unreachable` з роллю `індикатора.обслуговування.unreach` для медіаплеєра Fusion (#444)\nПГН Raymarine 130934/130935 (статичні дані AIS класу B, такі ж, як 129809/129810) та 65396 (статус передавача AIS) декодуються і більше не викликають попереджень; вони не отримують жодного стану",
+        "zh-cn": "通过 TCP 实现的游艇设备网关：模拟数据（温度、湿度、压力、储罐）一次发送一帧，因为网关有时会在有多个帧同时出现时切断帧的开头，并将CAN ID损坏且优先级为0的帧放到总线上（记录为来自网关地址的未知 PGN 0、512、3328、61969、64776—64780）\n关于未知 PGN 的警告列出了发件人的地址、专有 PGN 的制造商和数据字节\n更新了软件包\n为 Fusion 媒体播放器添加了角色为 indicator.maintenance.unreachable 的状态 “MediaPlayer.unreachable” (#444)\nRaymarine PGNs 130934/130935（AIS B 类静态数据，与 129809/129810 相同）和 65396（AIS 发射器状态）已解码，不再引起警告；它们没有状态"
+      },
+      "3.2.0": {
+        "en": "Added the short form of the web component manifests (tag, name, icon, size) to `common.webComponents`, so that hosts like Aura can list the components before the adapter is installed; the build writes it with `iob-web-components sync-io-package`\nThe used serial port of the NGT-1, the UDP port of the YDEN and the port of the SignalK server are reported to js-controller 8, which warns when a port is used twice",
+        "de": "Die Kurzform der Webkomponenten-Manifeste (Tag, Name, Symbol, Größe) wurde zu `common.webComponents` hinzugefügt, sodass Hosts wie Aura die Komponenten vor der Adapterinstallation auflisten können; der Build schreibt es mit `iob-web-components sync-io-package`\nDer benutzte serielle Port des NGT-1, der UDP-Port des YDEN und der Port des SignalK-Servers werden an js-controller 8 gemeldet, der warnt, wenn ein Port doppelt benutzt wird",
+        "ru": "Добавлена краткая форма манифестов веб-компонентов (тег, имя, значок, размер) в `common.webComponents`, чтобы такие хосты, как Aura, могли перечислять компоненты до установки адаптера; сборка записывает его с помощью `iob-web-components sync-io-package`\nИспользуемый последовательный порт NGT-1, порт UDP YDEN и порт сервера SignalK передаются в js-controller 8, который предупреждает, если порт используется дважды",
+        "pt": "A forma abreviada dos manifestos de componentes web (tag, nome, ícone, tamanho) foi adicionada a `common.webComponents` para que hosts como o Aura possam listar os componentes antes da instalação do adaptador; a compilação grava com `iob-web-components sync-io-package`\nA porta serial usada do NGT-1, a porta UDP do YDEN e a porta do servidor SignalK são relatadas ao js-controller 8, que avisa quando uma porta é usada duas vezes",
+        "nl": "De korte vorm van de manifesten van de webcomponenten (tag, naam, pictogram, grootte) toegevoegd aan `common.webComponents`, zodat hosts zoals Aura de componenten kunnen opsommen voordat de adapter wordt geïnstalleerd; de build schrijft het met `iob-web-components sync-io-package`\nDe gebruikte seriële poort van de NGT-1, de UDP-poort van de YDEN en de poort van de SignalK-server worden gerapporteerd aan js-controller 8, die waarschuwt wanneer een poort twee keer wordt gebruikt",
+        "fr": "Ajout de la forme abrégée des manifestes des composants Web (tag, nom, icône, taille) à `common.webComponents`, afin que des hôtes comme Aura puissent lister les composants avant d'installer l'adaptateur ; la compilation l'écrit avec `iob-web-components sync-io-package`\nLe port série utilisé du NGT-1, le port UDP du YDEN et le port du serveur SignalK sont signalés à JS-Controller 8, qui avertit en cas de double utilisation",
+        "it": "Aggiunta la forma breve dei manifest dei componenti web (tag, nome, icona, dimensione) a `common.webComponents`, in modo che host come Aura possano elencare i componenti prima di installare l'adattatore; la build la scrive con `iob-web-components sync-io-package`\nLa porta seriale usata di NGT-1, la porta UDP di YDEN e la porta del server SignalK sono segnalate a js-controller 8, che avvisa se una porta è usata due volte",
+        "es": "Ha añadido la forma abreviada de los manifiestos de componentes web (etiqueta, nombre, icono, tamaño) a `common.webComponents` para que hosts como Aura puedan enumerar los componentes antes de instalar el adaptador; la compilación lo escribe con `iob-web-components sync-io-package`\nEl puerto serie usado del NGT-1, el puerto UDP del YDEN y el puerto del servidor SignalK se envían al js-controller 8, que avisa cuando se usa un puerto dos veces",
+        "pl": "Dodano krótką formę manifestów komponentów internetowych (tag, nazwa, ikona, rozmiar) do `common.webComponents`, aby hosty takie jak Aura mogli wymienić komponenty przed zainstalowaniem adaptera; kompilacja zapisuje go za pomocą `iob-web-components sync-io-package`\nUżywany port szeregowy NGT-1, port UDP YDEN i port serwera SignalK są zgłaszane do js-controller 8, który ostrzega, gdy port jest używany dwukrotnie",
+        "uk": "Додано коротку форму маніфестів веб-компонента (тег, ім'я, піктограма, розмір) до `common.webComponents`, щоб такі хости, як Aura, могли перелічити компоненти до встановлення адаптера; збірка записує його за допомогою `iob-web-components sync-io-package`\nВикористовуваний послідовний порт NGT-1, порт UDP YDEN та порт сервера SignalK повідомляються js-контролеру 8, який попереджає, коли порт використовується двічі",
+        "zh-cn": "将 Web 组件清单（标签、名称、图标、大小）的简写形式添加到 `common.webComponents` 中，这样像 Aura 这样的主机就可以在安装适配器之前列出组件；构建时由 `iob-web-components sync-io-package` 写入\nNGT-1 的已用串行端口、YDEN 的 UDP 端口和 SignalK 服务器的端口会报告给 js-controller 8，当一个端口被使用两次时，它会发出警告"
+      }
+    },
+    "titleLang": {
+      "en": "NMEA 2000 - connect boat",
+      "de": "NMEA 2000 - Boot verbinden",
+      "ru": "NMEA 2000 - подключить лодку",
+      "pt": "NMEA 2000 - conectar barco",
+      "nl": "NMEA 2000 - boot verbinden",
+      "fr": "NMEA 2000 - connecter le bateau",
+      "it": "NMEA 2000 - collegare la barca",
+      "es": "NMEA 2000 - conectar barco",
+      "pl": "NMEA 2000 - połącz łódź",
+      "uk": "NMEA 2000 - підключити човен",
+      "zh-cn": "NMEA 2000 - 连接船"
+    },
+    "desc": {
+      "en": "This adapter allows to connect your NMEA 2000 devices on the boat to ioBroker",
+      "de": "Dieser Adapter ermöglicht es, Ihre NMEA 2000-Geräte auf dem Boot mit ioBroker zu verbinden",
+      "ru": "Этот адаптер позволяет подключать ваши устройства NMEA 2000 на лодке к ioBroker",
+      "pt": "Este adaptador permite conectar seus dispositivos NMEA 2000 no barco ao ioBroker",
+      "nl": "Deze adapter maakt het mogelijk om uw NMEA 2000-apparaten op de boot aan te sluiten op ioBroker",
+      "fr": "Cet adaptateur permet de connecter vos appareils NMEA 2000 sur le bateau à ioBroker",
+      "it": "Questo adattatore consente di collegare i dispositivi NMEA 2000 sulla barca a ioBroker",
+      "es": "Este adaptador permite conectar sus dispositivos NMEA 2000 en el barco a ioBroker",
+      "pl": "Ten adapter pozwala podłączyć urządzenia NMEA 2000 na łodzi do ioBroker",
+      "uk": "Цей адаптер дозволяє підключати ваші пристрої NMEA 2000 на човні до ioBroker",
+      "zh-cn": "此适配器允许将船上的NMEA 2000设备连接到ioBroker"
+    },
+    "authors": [
+      "bluefox <dogafox@gmail.com>"
+    ],
+    "licenseInformation": {
+      "license": "CC-BY-NC-ND-4.0",
+      "type": "commercial",
+      "link": "https://github.com/ioSofting/ioBroker.nmea/blob/main/README.md#license"
+    },
+    "platform": "Javascript/Node.js",
+    "mode": "daemon",
+    "declareUsedResources": true,
+    "compact": true,
+    "messagebox": true,
+    "supportedMessages": {
+      "stateUsages": true
+    },
+    "readme": "https://github.com/ioSofting/ioBroker.nmea/blob/main/README.md",
+    "loglevel": "info",
+    "icon": "nmea.png",
+    "nogit": true,
+    "enabled": true,
+    "keywords": [
+      "notification",
+      "MQTT",
+      "message"
+    ],
+    "extIcon": "https://raw.githubusercontent.com/ioSofting/ioBroker.nmea/main/admin/nmea.png",
+    "type": "protocols",
+    "plugins": {
+      "sentry": {
+        "dsn": "https://24ff815f40154cb587c896460581c81b@sentry.iobroker.net/246"
+      }
+    },
+    "ifInstalledDependencies": {
+      "vis-2": ">=2.12.8"
+    },
+    "restartAdapters": [
+      "vis-2"
+    ],
+    "visWidgets": {
+      "vis2Nmea": {
+        "i18n": "component",
+        "name": "vis2Nmea",
+        "url": "nmea/customWidgets.js",
+        "bundlerType": "module",
+        "components": [
+          "Nmea",
+          "Instrument"
+        ]
+      }
+    },
+    "deviceWidgets": {
+      "iconsManifest": "icons.json",
+      "components": [
+        {
+          "name": "NmeaWindComponent",
+          "label": {
+            "en": "NMEA Wind",
+            "de": "NMEA-Wind",
+            "ru": "NMEA Ветер",
+            "pt": "Vento NMEA",
+            "nl": "NMEA-wind",
+            "fr": "Vent NMEA",
+            "it": "Vento NMEA",
+            "es": "Viento NMEA",
+            "pl": "Wiatr NMEA",
+            "uk": "NMEA Вітер",
+            "zh-cn": "NMEA 风"
+          },
+          "description": {
+            "en": "Shows wind information for sailing",
+            "de": "Zeigt Windinformationen für das Segeln"
+          },
+          "icon": "wind.png"
+        },
+        {
+          "name": "NmeaHistoryChartComponent",
+          "label": {
+            "en": "NMEA Chart",
+            "de": "NMEA-Diagramm",
+            "ru": "NMEA График",
+            "pt": "Gráfico NMEA",
+            "nl": "NMEA-grafiek",
+            "fr": "Graphique NMEA",
+            "it": "Grafico NMEA",
+            "es": "Gráfico NMEA",
+            "pl": "Wykres NMEA",
+            "uk": "NMEA Графік",
+            "zh-cn": "NMEA 图表"
+          },
+          "description": {
+            "en": "Shows history of values in a chart",
+            "de": "Zeigt die Historie von Werten in einem Diagramm"
+          },
+          "icon": "chart.png"
+        },
+        {
+          "name": "NmeaAutopilotComponent",
+          "label": {
+            "en": "NMEA Autopilot",
+            "de": "NMEA-Autopilot",
+            "ru": "NMEA Автопилот",
+            "pt": "Piloto automático NMEA",
+            "nl": "NMEA-stuurautomaat",
+            "fr": "Pilote automatique NMEA",
+            "it": "Autopilota NMEA",
+            "es": "Piloto automático NMEA",
+            "pl": "Autopilot NMEA",
+            "uk": "NMEA Автопілот",
+            "zh-cn": "NMEA 自动驾驶仪"
+          },
+          "description": {
+            "en": "Autopilot control for NMEA",
+            "de": "Autopilotsteuerung für NMEA"
+          },
+          "icon": "autopilot.png"
+        },
+        {
+          "name": "NmeaAisRadarComponent",
+          "label": {
+            "en": "NMEA AIS Radar",
+            "de": "NMEA-AIS-Radar",
+            "ru": "NMEA AIS-радар",
+            "pt": "Radar AIS NMEA",
+            "nl": "NMEA AIS-radar",
+            "fr": "Radar AIS NMEA",
+            "it": "Radar AIS NMEA",
+            "es": "Radar AIS NMEA",
+            "pl": "Radar AIS NMEA",
+            "uk": "NMEA AIS-радар",
+            "zh-cn": "NMEA AIS 雷达"
+          },
+          "description": {
+            "en": "AIS Radar",
+            "de": "AIS Radar"
+          },
+          "icon": "aisRadar.png"
+        },
+        {
+          "name": "NmeaAnchorPositionComponent",
+          "label": {
+            "en": "NMEA Anchor Position",
+            "de": "NMEA-Ankerposition",
+            "ru": "NMEA Позиция якоря",
+            "pt": "Posição da âncora NMEA",
+            "nl": "NMEA-ankerpositie",
+            "fr": "Position d'ancre NMEA",
+            "it": "Posizione dell'ancora NMEA",
+            "es": "Posición del ancla NMEA",
+            "pl": "Pozycja kotwicy NMEA",
+            "uk": "NMEA Позиція якоря",
+            "zh-cn": "NMEA 锚位"
+          },
+          "description": {
+            "en": "AIS Anchor Position",
+            "de": "AIS Anker Position"
+          },
+          "icon": "aisAnchor.png"
+        }
+      ]
+    },
+    "webComponents": [
+      {
+        "manifest": "webcomponents/wind.json",
+        "tag": "iob-nmea-wind",
+        "name": {
+          "en": "NMEA Wind",
+          "de": "NMEA-Wind",
+          "ru": "NMEA Ветер",
+          "pt": "Vento NMEA",
+          "nl": "NMEA-wind",
+          "fr": "Vent NMEA",
+          "it": "Vento NMEA",
+          "es": "Viento NMEA",
+          "pl": "Wiatr NMEA",
+          "uk": "NMEA Вітер",
+          "zh-cn": "NMEA 风"
+        },
+        "icon": "../dm-widgets/wind.png",
+        "size": {
+          "width": 320,
+          "height": 320
+        }
+      },
+      {
+        "manifest": "webcomponents/history-chart.json",
+        "tag": "iob-nmea-history-chart",
+        "name": {
+          "en": "NMEA Chart",
+          "de": "NMEA-Diagramm",
+          "ru": "NMEA График",
+          "pt": "Gráfico NMEA",
+          "nl": "NMEA-grafiek",
+          "fr": "Graphique NMEA",
+          "it": "Grafico NMEA",
+          "es": "Gráfico NMEA",
+          "pl": "Wykres NMEA",
+          "uk": "NMEA Графік",
+          "zh-cn": "NMEA 图表"
+        },
+        "icon": "../dm-widgets/chart.png",
+        "size": {
+          "width": 400,
+          "height": 200
+        }
+      },
+      {
+        "manifest": "webcomponents/autopilot.json",
+        "tag": "iob-nmea-autopilot",
+        "name": {
+          "en": "NMEA Autopilot",
+          "de": "NMEA-Autopilot",
+          "ru": "NMEA Автопилот",
+          "pt": "Piloto automático NMEA",
+          "nl": "NMEA-stuurautomaat",
+          "fr": "Pilote automatique NMEA",
+          "it": "Autopilota NMEA",
+          "es": "Piloto automático NMEA",
+          "pl": "Autopilot NMEA",
+          "uk": "NMEA Автопілот",
+          "zh-cn": "NMEA 自动驾驶仪"
+        },
+        "icon": "../dm-widgets/autopilot.png",
+        "size": {
+          "width": 400,
+          "height": 440
+        }
+      },
+      {
+        "manifest": "webcomponents/ais-radar.json",
+        "tag": "iob-nmea-ais-radar",
+        "name": {
+          "en": "NMEA AIS Radar",
+          "de": "NMEA-AIS-Radar",
+          "ru": "NMEA AIS-радар",
+          "pt": "Radar AIS NMEA",
+          "nl": "NMEA AIS-radar",
+          "fr": "Radar AIS NMEA",
+          "it": "Radar AIS NMEA",
+          "es": "Radar AIS NMEA",
+          "pl": "Radar AIS NMEA",
+          "uk": "NMEA AIS-радар",
+          "zh-cn": "NMEA AIS 雷达"
+        },
+        "icon": "../dm-widgets/aisRadar.png",
+        "size": {
+          "width": 400,
+          "height": 400
+        }
+      },
+      {
+        "manifest": "webcomponents/anchor-position.json",
+        "tag": "iob-nmea-anchor-position",
+        "name": {
+          "en": "NMEA Anchor Position",
+          "de": "NMEA-Ankerposition",
+          "ru": "NMEA Позиция якоря",
+          "pt": "Posição da âncora NMEA",
+          "nl": "NMEA-ankerpositie",
+          "fr": "Position d'ancre NMEA",
+          "it": "Posizione dell'ancora NMEA",
+          "es": "Posición del ancla NMEA",
+          "pl": "Pozycja kotwicy NMEA",
+          "uk": "NMEA Позиція якоря",
+          "zh-cn": "NMEA 锚位"
+        },
+        "icon": "../nmea.png",
+        "size": {
+          "width": 400,
+          "height": 300
+        }
+      },
+      {
+        "manifest": "webcomponents/instrument.json",
+        "tag": "iob-nmea-instrument",
+        "name": {
+          "en": "Instrument",
+          "de": "Instrument",
+          "ru": "Прибор",
+          "pt": "Instrumento",
+          "nl": "Instrument",
+          "fr": "Instrument",
+          "it": "Strumento",
+          "es": "Instrumento",
+          "pl": "Przyrząd",
+          "uk": "Прилад",
+          "zh-cn": "仪表"
+        },
+        "icon": "../nmea.png",
+        "size": {
+          "width": 240,
+          "height": 160
+        }
+      },
+      {
+        "manifest": "webcomponents/compass.json",
+        "tag": "iob-nmea-compass",
+        "name": {
+          "en": "NMEA Compass",
+          "de": "NMEA-Kompass",
+          "ru": "NMEA Компас",
+          "pt": "Bússola NMEA",
+          "nl": "NMEA-kompas",
+          "fr": "Compas NMEA",
+          "it": "Bussola NMEA",
+          "es": "Compás NMEA",
+          "pl": "Kompas NMEA",
+          "uk": "NMEA Компас",
+          "zh-cn": "NMEA 罗经"
+        },
+        "icon": "../nmea.png",
+        "size": {
+          "width": 320,
+          "height": 320
+        }
+      },
+      {
+        "manifest": "webcomponents/rudder.json",
+        "tag": "iob-nmea-rudder",
+        "name": {
+          "en": "NMEA Rudder",
+          "de": "NMEA-Ruder",
+          "ru": "NMEA Руль",
+          "pt": "Leme NMEA",
+          "nl": "NMEA-roer",
+          "fr": "Gouvernail NMEA",
+          "it": "Timone NMEA",
+          "es": "Timón NMEA",
+          "pl": "Ster NMEA",
+          "uk": "NMEA Кермо",
+          "zh-cn": "NMEA 舵"
+        },
+        "icon": "../nmea.png",
+        "size": {
+          "width": 300,
+          "height": 300
+        }
+      }
+    ],
+    "tier": 3,
+    "connectionType": "local",
+    "dataSource": "push",
+    "adminUI": {
+      "config": "json"
+    },
+    "dependencies": [
+      {
+        "js-controller": ">=6.0.11"
+      }
+    ],
+    "globalDependencies": [
+      {
+        "admin": ">=7.6.17"
+      }
+    ]
+  },
+  "native": {
+    "serialPort": "COM3",
+    "type": "ngt1",
+    "canPort": "can0",
+    "updateAtLeastEveryMs": 60000,
+    "magneticVariation": "magneticVariation.variation",
+    "simulationEnabled": false,
+    "combinedEnvironment": false,
+    "simulate": [],
+    "simulateAddress": 204,
+    "approximateMs": 10000,
+    "applyGpsTimeZoneToSystem": false,
+    "deleteAisAfter": 3600,
+    "pressureAlertDiff": 4,
+    "pressureAlertMinutes": 240,
+    "signalKEnabled": false,
+    "signalKPort": 3000,
+    "signalKBidirectional": true,
+    "auxPosition": "",
+    "chainLength": "",
+    "notificationInstance": ""
+  },
+  "objects": [],
+  "instanceObjects": [
+    {
+      "_id": "info",
+      "type": "channel",
+      "common": {
+        "name": {
+          "en": "Information",
+          "de": "Information",
+          "ru": "Информация",
+          "pt": "Em formação",
+          "nl": "Informatie",
+          "fr": "Informations",
+          "it": "Informazione",
+          "es": "Información",
+          "pl": "Informacja",
+          "uk": "Інформація",
+          "zh-cn": "信息"
+        }
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.connection",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Connected client for NMEA",
+          "de": "Verbundener Client für NMEA",
+          "ru": "Подключенный клиент для NMEA",
+          "pt": "Cliente conectado para NMEA",
+          "nl": "Geconnecteerd cliënt voor NMEA",
+          "fr": "Client connecté pour NMEA",
+          "it": "Client collegato per NMEA",
+          "es": "Cliente conectado para NMEA",
+          "pl": "Kliencki klient dla NMEA",
+          "uk": "Підключений клієнт для NMEA",
+          "zh-cn": "NMEA的客户"
+        },
+        "type": "boolean",
+        "role": "indicator.reachable",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "test",
+      "type": "channel",
+      "common": {
+        "expert": true,
+        "name": {
+          "en": "Test"
+        }
+      },
+      "native": {}
+    },
+    {
+      "_id": "test.rawString",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Test nmea 2000 commands"
+        },
+        "expert": true,
+        "type": "string",
+        "role": "state",
+        "read": false,
+        "write": true
+      },
+      "native": {}
+    },
+    {
+      "_id": "anchorAlarm",
+      "type": "channel",
+      "common": {
+        "expert": true,
+        "name": {
+          "en": "Anchor alarm"
+        }
+      },
+      "native": {}
+    },
+    {
+      "_id": "anchorAlarm.isActive",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Is anchor alarm active"
+        },
+        "type": "boolean",
+        "role": "switch",
+        "read": true,
+        "write": true
+      },
+      "native": {}
+    },
+    {
+      "_id": "anchorAlarm.isAlarm",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Anchor alarm triggered"
+        },
+        "type": "boolean",
+        "role": "indicator.alarm",
+        "read": true,
+        "write": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "anchorAlarm.alarmRadius",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Anchor alarm radius"
+        },
+        "unit": "m",
+        "type": "number",
+        "role": "state",
+        "read": true,
+        "write": true,
+        "def": 50
+      },
+      "native": {}
+    },
+    {
+      "_id": "anchorAlarm.anchorPosition",
+      "type": "state",
+      "common": {
+        "name": {
+          "en": "Anchor position (lat;lon)"
+        },
+        "type": "string",
+        "role": "value.gps",
+        "read": true,
+        "write": true,
+        "def": ""
+      },
+      "native": {}
+    }
+  ]
+}
