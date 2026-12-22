@@ -1,5 +1,6 @@
-import { type AdapterOptions, Adapter, I18n } from '@iobroker/adapter-core';
+import { type AdapterOptions, Adapter, getAbsoluteInstanceDataDir, I18n } from '@iobroker/adapter-core';
 import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { exec, type ExecException } from 'node:child_process';
 import { find } from 'geo-tz';
 import { FromPgn } from '@canboat/canboatjs';
@@ -37,13 +38,18 @@ import Fusion from './lib/fusion';
 import NGT1 from './lib/ngt1';
 import PicanM from './lib/picanM';
 import YDWG from './lib/ydwg';
+import OrcaCore, { findOrcaCores } from './lib/orcaCore';
+import { Supplement } from './lib/supplement';
 import type { GenericDriver } from './lib/genericDriver';
 import { SignalKServer } from './lib/signalK';
 import { ENGINE_J1939_PGNS, processEngineJ1939 } from './lib/engineJ1939';
 import { AddressClaim } from './lib/addressClaim';
 import { AnchorAlarm } from './lib/anchorAlarm';
+import { BusMonitor } from './lib/busMonitor';
 import { AnchorTracker } from './lib/anchorTracker';
 import { OwnShip, type OwnShipInfo } from './lib/ownShip';
+import { RoutePlanner } from './lib/routePlanner';
+import { TrackRecorder } from './lib/trackRecorder';
 import { healthFindings, isLiters, readHealthInput } from './lib/health';
 import {
     Q_NO_SENSOR,
@@ -129,11 +135,8 @@ export class NmeaAdapter extends Adapter {
     /** "PGN.field" of the fields whose values were no measurement, logged once */
     private implausibleNoted = new Set<string>();
 
-    private lastMessageReceived = 0;
-
-    private connectedInterval: ioBroker.Interval | null | undefined = null;
-
-    private sendEnvironmentInterval: ioBroker.Interval | null | undefined = null;
+    /** Knows if messages arrive; null until the driver starts */
+    private bus: BusMonitor | null = null;
 
     private autoPilot: AutoPilot | null = null;
 
@@ -154,6 +157,10 @@ export class NmeaAdapter extends Adapter {
 
     private nmeaDriver: GenericDriver | null = null;
 
+    /** An Orca Core beside the gateway, and what is taken from it */
+    private orcaCore: OrcaCore | null = null;
+    private supplement: Supplement | null = null;
+
     private signalKServer: SignalKServer | null = null;
 
     private addressClaim: AddressClaim | null = null;
@@ -164,6 +171,10 @@ export class NmeaAdapter extends Adapter {
     private anchorAlarm: AnchorAlarm | null = null;
 
     private anchorTracker: AnchorTracker | null = null;
+
+    private routePlanner: RoutePlanner | null = null;
+
+    private trackRecorder: TrackRecorder | null = null;
 
     /** The own boat, which is no AIS target */
     private ownShip = new OwnShip({});
@@ -236,6 +247,8 @@ export class NmeaAdapter extends Adapter {
             ydwgPort: 1457,
             type: 'ngt1',
             canPort: 'can0',
+            orcaIp: '',
+            orcaEnabled: false,
             updateAtLeastEveryMs: 60000,
             magneticVariation: 'magneticVariation.variation',
             simulationEnabled: false,
@@ -252,6 +265,9 @@ export class NmeaAdapter extends Adapter {
             boatLength: 0,
             boatBeam: 0,
             boatDraft: 0,
+            routeDepth: 0,
+            routeSpeed: 6,
+            trackDays: 0,
             substituteEnabled: false,
             substituteTimeout: 10,
             substitute: [],
@@ -748,6 +764,7 @@ export class NmeaAdapter extends Adapter {
                 // the anchor alarm must not wait for a GPS that is dead
                 this.anchorAlarm?.onPosition(position.lat, position.lon);
                 this.anchorTracker?.onNmeaPosition(position.lat, position.lon);
+                this.trackRecorder?.onPosition(position.lat, position.lon);
             }
             await this.publishSubstitutions(failed);
         } catch (e) {
@@ -908,6 +925,7 @@ export class NmeaAdapter extends Adapter {
         if (typeof fields.latitude === 'number' && typeof fields.longitude === 'number') {
             this.anchorAlarm?.onNmeaPosition(fields.latitude, fields.longitude);
             this.anchorTracker?.onNmeaPosition(fields.latitude, fields.longitude);
+            this.trackRecorder?.onPosition(fields.latitude, fields.longitude);
         }
     }
 
@@ -1286,7 +1304,7 @@ export class NmeaAdapter extends Adapter {
         });
 
         // delete all AIS data older than one hour
-        setTimeout(async (): Promise<void> => {
+        this.setTimeout(async (): Promise<void> => {
             const groups = [...WELL_KNOWN_AIS_GROUPS, ...this.aisGroups];
             const prefix = `${this.namespace}.`;
             for (let l = 0; l < groups.length; l++) {
@@ -1377,6 +1395,7 @@ export class NmeaAdapter extends Adapter {
             }
         }
         this.ownShipInfo = info;
+        this.routePlanner?.setDraft(info.draft);
         this.signalKServer?.setOwnShip(info);
     }
 
@@ -1419,9 +1438,26 @@ export class NmeaAdapter extends Adapter {
         await this.setState(aisId, JSON.stringify(fields), true);
     }
 
-    onData = async (data: PGN): Promise<void> => {
-        this.lastMessageReceived = Date.now();
+    onData = (data: PGN): Promise<void> => {
+        this.bus?.onMessage();
+        return this.processPgn(data);
+    };
 
+    /** An Orca Core beside the gateway: only what the gateway does not deliver is taken from it */
+    onSupplement = async (data: PGN): Promise<void> => {
+        const fields = this.supplement?.getMissing(data.pgn, data.fields as Record<string, unknown>);
+        if (fields) {
+            await this.processPgn({ ...data, fields } as unknown as PGN, true);
+        }
+    };
+
+    /**
+     * Takes a message into the states
+     *
+     * @param data the message
+     * @param isSupplement it does not come from the gateway
+     */
+    async processPgn(data: PGN, isSupplement?: boolean): Promise<void> {
         // ── Autopilot bus snooping ───────────────────────────────────────────────────────
         // Surface every autopilot-related frame seen on the bus at info-level so the operator
         // can correlate physical Control-Panel (p70/p70s/p70R) button presses with what the
@@ -1456,27 +1492,6 @@ export class NmeaAdapter extends Adapter {
         // }
         // ────────────────────────────────────────────────────────────────────────────────
 
-        if (!this.connectedInterval) {
-            await this.setState('info.connection', true, true);
-            this.connectedInterval = this.setInterval(async () => {
-                if (!this.lastMessageReceived || Date.now() - this.lastMessageReceived >= 10000) {
-                    await this.setState('info.connection', false, true);
-                    if (this.connectedInterval) {
-                        this.clearInterval(this.connectedInterval);
-                        this.connectedInterval = null;
-                    }
-                    if (this.sendEnvironmentInterval) {
-                        this.clearInterval(this.sendEnvironmentInterval);
-                        this.sendEnvironmentInterval = null;
-                    }
-                }
-            }, 5000);
-
-            if (this.config.simulationEnabled) {
-                this.sendEnvironmentInterval = this.setInterval(() => this.sendEnvironment(), 1000);
-            }
-        }
-
         if (data.pgn && ENGINE_J1939_PGNS.has(data.pgn)) {
             // J1939 engine PGNs aren't in canboat's definition set — handle the raw 8-byte frame directly.
             await processEngineJ1939(this, data);
@@ -1490,11 +1505,16 @@ export class NmeaAdapter extends Adapter {
                 await this.onImplausibleFields(data.pgn, dropped);
             }
 
+            if (!isSupplement) {
+                this.supplement?.onGateway(data.pgn, data.fields as Record<string, unknown>);
+            }
+
             if ((data.fields as Record<string, any>).userId && (await this.isOwnAis(data.fields))) {
                 return;
             }
 
             this.signalKServer?.onPGN(data);
+            this.autoPilot?.onPGN(data);
 
             if (PGNS_WITHOUT_STATES.has(data.pgn)) {
                 return;
@@ -1562,10 +1582,11 @@ export class NmeaAdapter extends Adapter {
                 // returned above). canboatjs delivers it in m/s; the tracker converts internally.
                 if (!fields.userId && typeof fields.sog === 'number') {
                     this.anchorTracker?.onNmeaSog(fields.sog);
+                    this.trackRecorder?.onSog(fields.sog);
                 }
             }
         }
-    };
+    }
 
     async onReady(): Promise<void> {
         await this.updateInstance();
@@ -1595,15 +1616,28 @@ export class NmeaAdapter extends Adapter {
         // Before the driver starts: no state of this run can be written yet without its object
         await this.deleteOrphanedStates();
 
+        // an Orca Core takes nothing for the bus
+        const canSend = this.config.type !== 'orca';
+        this.bus = new BusMonitor(this, this.config.simulationEnabled && canSend ? () => this.sendEnvironment() : null);
+        const onOrcaConnection = await this.prepareOrcaState();
+
         if (this.config.type === 'ngt1') {
             this.nmeaDriver = new NGT1(this, this.config, this.onData);
         } else if (this.config.type === 'picanm') {
             this.nmeaDriver = new PicanM(this, this.config, this.onData);
         } else if (this.config.type === 'ydwg') {
             this.nmeaDriver = new YDWG(this, this.config, this.onData);
+        } else if (this.config.type === 'orca') {
+            this.nmeaDriver = new OrcaCore(this, this.config, this.onData, onOrcaConnection);
         } else {
             this.log.error(`Unknown driver type: ${this.config.type as string}`);
             return;
+        }
+
+        if (this.config.orcaEnabled && this.config.type !== 'orca') {
+            const gateway = this.nmeaDriver;
+            this.supplement = new Supplement(() => gateway.isAlive());
+            this.orcaCore = new OrcaCore(this, this.config, this.onSupplement, onOrcaConnection);
         }
 
         // Analyse which autopilot it could be here
@@ -1650,6 +1684,7 @@ export class NmeaAdapter extends Adapter {
         }
 
         this.nmeaDriver?.start();
+        this.orcaCore?.start();
 
         // Anchor-alarm watcher — creates `anchorAlarm.*` states (isActive/isAlarm/alarmRadius/
         // anchorPosition), subscribes to the operator-writable ones, and starts evaluating
@@ -1663,11 +1698,24 @@ export class NmeaAdapter extends Adapter {
         this.anchorTracker = new AnchorTracker(this, this.config, I18n);
         await this.anchorTracker.start();
 
+        const folder = getAbsoluteInstanceDataDir(this);
+        this.trackRecorder = new TrackRecorder(this, { folder: join(folder, 'tracks'), days: this.config.trackDays });
+        await this.trackRecorder.start();
+
+        // the way between the waypoints of the user, where the water is deep enough
+        this.routePlanner = new RoutePlanner(this, {
+            folder,
+            depth: this.config.routeDepth,
+            speed: this.config.routeSpeed,
+        });
+        this.routePlanner.setDraft(this.ownShipInfo?.draft ?? null);
+        await this.routePlanner.start();
+
         // Optional NMEA-2000 device announcement. Some autopilots silently drop group-function
         // commands from unknown source addresses; broadcasting an Address Claim + Product Info
         // (and optionally a Raymarine-style Device Identification) gets us into the device list
         // and unblocks those commands. Off by default — enable via `announceDevice` in config.
-        if (this.config.announceDevice && this.nmeaDriver) {
+        if (this.config.announceDevice && this.nmeaDriver && canSend) {
             const cfgSrc = parseInt(this.config.announceSrc as unknown as string, 10);
             this.addressClaim = new AddressClaim(this, this.nmeaDriver, {
                 src: isFinite(cfgSrc) && cfgSrc > 0 && cfgSrc < 252 ? cfgSrc : 7,
@@ -1727,6 +1775,30 @@ export class NmeaAdapter extends Adapter {
             this.signalKServer.setOwnShip(this.ownShip.info);
             this.signalKServer.start(port);
         }
+    }
+
+    /** `info.orcaCore` exists only if an Orca Core is used */
+    async prepareOrcaState(): Promise<(isConnected: boolean) => void> {
+        const id = 'info.orcaCore';
+        if (this.config.type === 'orca' || this.config.orcaEnabled) {
+            await this.setObjectNotExistsAsync(id, {
+                type: 'state',
+                common: {
+                    name: I18n.getTranslatedObject('Orca Core connected'),
+                    type: 'boolean',
+                    role: 'indicator.reachable',
+                    read: true,
+                    write: false,
+                    def: false,
+                },
+                native: {},
+            });
+        } else if (await this.getObjectAsync(id)) {
+            await this.delObjectAsync(id);
+        }
+        return isConnected => {
+            this.setState(id, isConnected, true).catch(e => this.log.warn(`Cannot write ${id}: ${e?.message ?? e}`));
+        };
     }
 
     /**
@@ -2043,6 +2115,8 @@ export class NmeaAdapter extends Adapter {
         await this.fusion?.onStateChange(id, state);
         await this.anchorAlarm?.onStateChange(id, state);
         await this.anchorTracker?.onStateChange(id, state);
+        await this.trackRecorder?.onStateChange(id, state);
+        await this.routePlanner?.onStateChange(id, state);
     }
 
     onMessage(obj: ioBroker.Message): void {
@@ -2051,9 +2125,25 @@ export class NmeaAdapter extends Adapter {
         }
 
         switch (obj.command) {
+            case 'getTrack':
+                if (obj.callback) {
+                    // from the chart plotter: `{from, to, max}`, time stamps
+                    const { from, to, max } = (obj.message || {}) as Record<string, unknown>;
+                    const end = Number(to) || Date.now();
+                    (this.trackRecorder?.read(Number(from) || 0, end, Number(max) || undefined) ?? Promise.resolve([]))
+                        .then(points => this.sendTo(obj.from, obj.command, { points }, obj.callback))
+                        .catch(e => {
+                            this.log.warn(`Cannot read the track: ${e?.message ?? e}`);
+                            this.sendTo(obj.from, obj.command, { points: [] }, obj.callback);
+                        });
+                }
+                break;
+
             case 'list':
                 if (obj.callback) {
                     try {
+                        // serialport comes with canboatjs as an optional dependency, it may be missing
+                        // @repochecker: optional dependency "serialport"
                         import('serialport')
                             .then(def => {
                                 const SerialPort = def.SerialPort;
@@ -2102,6 +2192,19 @@ export class NmeaAdapter extends Adapter {
                     }
                 }
 
+                break;
+
+            case 'listOrca':
+                if (obj.callback) {
+                    findOrcaCores(this)
+                        .then(cores => cores.map(({ name, ip }) => ({ label: `${ip} (${name})`, value: ip })))
+                        .catch(e => {
+                            this.log.warn(`Cannot look for an Orca Core: ${e?.message ?? e}`);
+                            return [];
+                        })
+                        .then(cores => this.sendTo(obj.from, obj.command, cores, obj.callback))
+                        .catch(e => this.log.warn(`Cannot answer: ${e?.message ?? e}`));
+                }
                 break;
 
             case 'listCan':
@@ -2189,7 +2292,7 @@ export class NmeaAdapter extends Adapter {
                         anchorAlarm: this.anchorAlarm,
                         substitutes: this.substitutes,
                         // else admin reports the connection, and every value has failed
-                        substitutions: this.connectedInterval ? this.substitutions : [],
+                        substitutions: this.bus?.isAlive ? this.substitutions : [],
                     })
                         .then(healthFindings)
                         .catch(e => {
@@ -2212,14 +2315,7 @@ export class NmeaAdapter extends Adapter {
             this.autoPilot = null;
             this.fusion?.stop();
             this.fusion = null;
-            if (this.connectedInterval) {
-                this.clearInterval(this.connectedInterval);
-                this.connectedInterval = null;
-            }
-            if (this.sendEnvironmentInterval) {
-                this.clearInterval(this.sendEnvironmentInterval);
-                this.sendEnvironmentInterval = null;
-            }
+            this.bus?.stop();
             this.setState('info.connection', false, true).catch(e =>
                 this.log.error(`Cannot set info.connection to false: ${e}`),
             );
@@ -2237,7 +2333,13 @@ export class NmeaAdapter extends Adapter {
             this.anchorAlarm = null;
             this.anchorTracker?.stop();
             this.anchorTracker = null;
+            this.routePlanner?.stop();
+            this.routePlanner = null;
+            this.trackRecorder?.stop();
+            this.trackRecorder = null;
             this.nmeaDriver?.stop();
+            this.orcaCore?.stop();
+            this.orcaCore = null;
             callback();
         } catch {
             callback();

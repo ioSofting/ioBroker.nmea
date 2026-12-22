@@ -48,7 +48,7 @@ export default class SeaTalkAutoPilot extends AutoPilot {
     }
 
     onStateChange(id: string, state?: ioBroker.State | null): void {
-        if (state) {
+        if (state && !this.dropCommand(id, state)) {
             if (id.endsWith('seatalkPilotMode.pilotMode')) {
                 let mode: AutoPilotMode = 'Standby';
                 if ((state.val as string).toLowerCase().includes('wind')) {
@@ -308,6 +308,11 @@ export default class SeaTalkAutoPilot extends AutoPilot {
     }
 
     private setLockedHeading(angle: number): void {
+        // The state holds the True heading, as the pilot reports it (`targetHeadingMagneticTrue`)
+        this.adapter
+            .setState('autoPilot.heading', angle, true)
+            .catch(e => this.adapter.log.warn(`Cannot set locked heading: ${e?.message ?? e}`));
+
         // Convert the True heading back to Magnetic (Raymarine protocol uses magnetic).
         if (
             this.values[this.config.magneticVariation || 'magneticVariation.variation'] &&
@@ -318,10 +323,6 @@ export default class SeaTalkAutoPilot extends AutoPilot {
 
         // Normalize to [0, 360) so the 16-bit encoding never goes negative.
         angle = ((angle % 360) + 360) % 360;
-
-        this.adapter
-            .setState('autoPilot.heading', angle, true)
-            .catch(e => this.adapter.log.warn(`Cannot set locked heading: ${e?.message ?? e}`));
 
         const rad = (angle * Math.PI) / 180;
         const a = Math.round(rad / 0.0001);

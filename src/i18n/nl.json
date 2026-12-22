@@ -7,5 +7,6 @@
   "pressureAlarm": "De druk daalt met %s mbar in %s",
   "Substitute values": "Vervangende waarden",
   "Substitute values are used": "Vervangende waarden worden gebruikt",
-  "Values that the bus does not deliver": "Waarden die de bus niet levert"
+  "Values that the bus does not deliver": "Waarden die de bus niet levert",
+  "Orca Core connected": "Orca Core verbonden"
 }

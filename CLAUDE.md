@@ -15,13 +15,14 @@ All commands run from the repo root unless noted.
 - `npm run build:gui` — run `tasks.mts`, which triggers `npm install` inside `src-widgets/`, a Vite build, and copies the output into `widgets/nmea/`.
 - `npm run lint` — ESLint on backend (flat config) and widgets. Must also run inside `src-widgets/` (the script does this).
 - `npm test` — mocha against `test/*.engine.js` (package sanity + adapter startup via `@iobroker/legacy-testing`).
-- `npm run test:integration` — mocha against `test/*.gui.js` (widget integration via `@iobroker/vis-2-widgets-testing`, uses a running js-controller + admin + web).
-- `npm run test:package` — mocha on `test/package.test.js` only.
+- `npm run test:package` — `@iobroker/testing` package file checks (`test/package.js`).
+- `npm run test:integration` — `@iobroker/testing` adapter startup in a temporary js-controller (`test/integration.js`). CI runs it with `DEBUG=testing:*`: the repository checker looks for that output in the logs.
+- `npm run test:gui` — mocha against `test/*.gui.js` (widget integration via `@iobroker/vis-2-widgets-testing`, uses a running js-controller + admin + web).
 - `npm run npm` — install deps in root, `src-widgets/`, and `src-devices/` (needed after pulling).
 - `npm run update-packages` — bump deps in all three package.json with `npm-check-updates`.
 - `npm run release[-patch|-minor|-major]` — `@alcalzone/release-script` (tags + publishes via GitHub Actions).
 
-Running a single backend test: `npx mocha test/testAdapter.engine.js --exit` (integration variant: `npx mocha test/widgets.gui.js --exit`). CI enables `DEBUG=testing:*` for integration runs.
+Running a single backend test: `npx mocha test/testAdapter.engine.js --exit` (widget variant: `npx mocha test/widgets.gui.js --exit`). CI enables `DEBUG=testing:*` for integration runs.
 
 ## Architecture
 

@@ -1,5 +1,15 @@
+import type { PGN } from '@canboat/ts-pgns';
+
 import type { NmeaConfig } from '../types';
 import type { GenericDriver } from './genericDriver';
+
+const PGN_RUDDER = 127245;
+/** The mode of the pilot (Raymarine; Navico): who sends it is the pilot, also with another address than before */
+const PGNS_MODE = [65379, 65305, 65341];
+
+/** Without a message for so long the pilot, or its drive, counts as switched off, ms */
+const PILOT_TIMEOUT_MS = 15_000;
+const CHECK_INTERVAL_MS = 3000;
 
 export default abstract class AutoPilot {
     protected readonly adapter: ioBroker.Adapter;
@@ -17,6 +27,29 @@ export default abstract class AutoPilot {
      * `autoPilot.state` with ack=true even if the mode did not change, so the command gets confirmed.
      */
     protected modeToConfirm = false;
+
+    /** The mode the pilot reported last */
+    private reportedMode: ioBroker.StateValue = null;
+
+    /** The last message of the pilot, ms */
+    private pilotSeen = 0;
+
+    /** The last rudder message of the pilot, also one without an angle, ms */
+    private rudderSeen = 0;
+
+    /** The last angle of the rudder, ms */
+    private rudderMeasured = 0;
+
+    /** The rudder of this boat was measured at some time */
+    private hasRudder = false;
+
+    /** Since when the bus is alive: a missing message says something only after some time, ms */
+    private aliveSince: number | null = null;
+
+    /** `autoPilot.available`; null: not known yet */
+    private available: boolean | null = null;
+
+    private readonly checkInterval: ioBroker.Interval | undefined;
 
     protected constructor(
         adapter: ioBroker.Adapter,
@@ -175,11 +208,94 @@ export default abstract class AutoPilot {
             },
         });
 
+        void this.adapter.setObjectNotExists('autoPilot.available', {
+            type: 'state',
+            common: {
+                name: 'Auto pilot is switched on',
+                type: 'boolean',
+                role: 'indicator.reachable',
+                write: false,
+                read: true,
+            },
+            native: {},
+        });
+
         this.adapter.subscribeStates('autoPilot.*');
+
+        this.adapter
+            .getObjectAsync('rudder.position')
+            .then(obj => {
+                this.hasRudder ||= !!obj;
+            })
+            .catch(e => this.adapter.log.warn(`Cannot read rudder.position: ${e?.message ?? e}`));
+        this.checkInterval = this.adapter.setInterval(() => this.checkAvailable(), CHECK_INTERVAL_MS);
     }
 
     stop(): void {
+        this.adapter.clearInterval(this.checkInterval);
         this.adapter.unsubscribeStates('autoPilot.*');
+    }
+
+    /**
+     * Every message of the bus: is the pilot there?
+     *
+     * @param data the decoded message
+     * @param now the current time, ms
+     */
+    onPGN(data: PGN, now: number = Date.now()): void {
+        const isPilot = data.src === this.autoPilotAddress || PGNS_MODE.includes(data.pgn);
+        if (isPilot) {
+            this.pilotSeen = now;
+        }
+        if (data.pgn === PGN_RUDDER) {
+            if (isPilot) {
+                this.rudderSeen = now;
+            }
+            if (typeof (data.fields as { position?: unknown }).position === 'number') {
+                this.rudderMeasured = now;
+                this.hasRudder = true;
+            }
+        }
+    }
+
+    /**
+     * Writes `autoPilot.available` if it changed. While the bus is silent nobody knows, and the state stays
+     *
+     * @param now the current time, ms
+     */
+    checkAvailable(now: number = Date.now()): void {
+        if (!this.nmeaDriver.isAlive()) {
+            this.aliveSince = null;
+            return;
+        }
+        this.aliveSince ??= now;
+        const available = this.isAvailable(now, this.aliveSince);
+        if (available !== null && available !== this.available) {
+            this.available = available;
+            this.adapter
+                .setState('autoPilot.available', available, true)
+                .catch(e => this.adapter.log.warn(`Cannot write autoPilot.available: ${e?.message ?? e}`));
+        }
+    }
+
+    /**
+     * The pilot is there and can steer; null if that is not certain yet.
+     *
+     * The compass of a Raymarine Evolution pilot gets its power from the bus. So it goes on with "Standby" while the
+     * drive is switched off, and also sends the rudder, but without an angle.
+     */
+    private isAvailable(now: number, aliveSince: number): boolean | null {
+        const isCurrent = (ts: number): boolean => ts > 0 && now - ts < PILOT_TIMEOUT_MS;
+        const isWaiting = now - aliveSince < PILOT_TIMEOUT_MS;
+        if (!isCurrent(this.pilotSeen)) {
+            return isWaiting ? null : false;
+        }
+        // a pilot that steers is there, whatever its rudder says
+        const isSteering = typeof this.reportedMode === 'number' && this.reportedMode > 0;
+        if (isSteering || !this.hasRudder || isCurrent(this.rudderMeasured)) {
+            return true;
+        }
+        return isWaiting ? null : !isCurrent(this.rudderSeen);
     }
 
     /** Confirms (ack=true) a command that the pilot does not report back, e.g. a button, after it was sent */
@@ -187,6 +303,34 @@ export default abstract class AutoPilot {
         this.adapter
             .setState(id, val, true)
             .catch(e => this.adapter.log.warn(`Cannot confirm ${id}: ${e?.message ?? e}`));
+    }
+
+    /**
+     * A command reaches the pilot at once or not at all. While the gateway is not connected, a driver may keep what is
+     * written until it is back: the pilot would change the course or take over the helm minutes later, by itself.
+     *
+     * @returns true if the state is a command that must be dropped
+     */
+    protected dropCommand(id: string, state: ioBroker.State): boolean {
+        if (!id.includes('.autoPilot.')) {
+            return false;
+        }
+        const isMode = id.endsWith('.autoPilot.state');
+        if (state.ack) {
+            if (isMode) {
+                this.reportedMode = state.val;
+            }
+            return false;
+        }
+        if (this.nmeaDriver.isAlive()) {
+            return false;
+        }
+        this.adapter.log.warn(`Autopilot: no connection to the bus, the command ${id}=${state.val} is not sent`);
+        if (isMode && this.reportedMode !== null) {
+            // nobody should believe that the pilot changed its mode
+            this.confirm(id, this.reportedMode);
+        }
+        return true;
     }
 
     abstract onStateChange(id: string, state?: ioBroker.State | null): void;

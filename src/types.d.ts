@@ -78,7 +78,17 @@ export interface SimulateItem {
 }
 
 /** A value that can be replaced by the value of another state if the bus does not deliver it. */
-export type SubstituteType = 'windSpeed' | 'windDirection' | 'heading' | 'cog' | 'sog' | 'stw' | 'depth' | 'position';
+export type SubstituteType =
+    | 'windSpeedApparent'
+    | 'windAngleApparent'
+    | 'windSpeed'
+    | 'windDirection'
+    | 'heading'
+    | 'cog'
+    | 'sog'
+    | 'stw'
+    | 'depth'
+    | 'position';
 
 export interface SubstituteItem {
     type: SubstituteType;
@@ -86,17 +96,21 @@ export interface SubstituteItem {
     oid: string;
     /** Unit of the value; empty: `common.unit` of the state. */
     unit?: string;
-    /** An older value of the source is not used, minutes; empty: 120 for the wind, 5 for the others. */
+    /** An older value of the source is not used, minutes; empty: 120 for the true wind, 5 for the others. */
     maxAge?: number | string;
 }
 
 export interface NmeaConfig extends ioBroker.AdapterConfig {
     serialPort: string;
-    type: 'ngt1' | 'picanm' | 'ydwg';
+    type: 'ngt1' | 'picanm' | 'ydwg' | 'orca';
     ydwgIp: string;
     ydwgPort: string | number;
     ydwgProtocol: 'udp' | 'tcp';
     canPort: string;
+    /** Address of the Orca Core, also with a port; empty: it is looked for in the network */
+    orcaIp?: string;
+    /** Take from an Orca Core what the gateway does not deliver */
+    orcaEnabled?: boolean;
     updateAtLeastEveryMs: number;
     magneticVariation: string;
     simulationEnabled: false;
@@ -147,6 +161,19 @@ export interface NmeaConfig extends ioBroker.AdapterConfig {
     boatBeam?: number;
     /** m; 0: what the transponder says, if it is one of class A */
     boatDraft?: number;
+
+    /** The water on a planned route has to be so deep, m; 0: the draft and 1 m */
+    routeDepth?: number;
+    /** The time of a planned route is calculated with this speed, kn */
+    routeSpeed?: number;
+    /** Recorded tracks are deleted after so many days; 0: never */
+    trackDays?: number;
+
+    /**
+     * Instance of marine-vision whose boats and pictures the chart plotter shows: `marine-vision.0`, `*` for all,
+     * empty for none. Only the web component reads it; the AIS targets do not depend on it.
+     */
+    visionInstance?: string;
 
     /** Replace the values that the bus does not deliver (failed sensor, no connection to the gateway) */
     substituteEnabled?: boolean;

@@ -35,6 +35,34 @@ export const MODES: { val: number; word: WordKey; color: string }[] = [
     { val: 4, word: 'modeNoDrift', color: '#9c27b0' },
 ];
 
+/** The buttons that change the course, degrees */
+export const PILOT_STEPS = [-10, -1, 1, 10] as const;
+
+/**
+ * The command of such a button: the state below `<instance>.autoPilot` and its value
+ *
+ * @param mode `autoPilot.state`
+ * @param step degrees
+ * @returns null if the mode has no course that could be changed: standby, along a track or unknown
+ */
+export function getPilotCommand(
+    mode: number | null,
+    step: (typeof PILOT_STEPS)[number],
+): { id: string; val: number | boolean } | null {
+    if (mode === null || mode === 0 || mode === 3) {
+        return null;
+    }
+    // Wind mode: the wind angle by this many degrees
+    return mode === 2
+        ? { id: 'windAngleChange', val: step }
+        : { id: `heading${step > 0 ? 'Plus' : 'Minus'}${Math.abs(step)}`, val: true };
+}
+
+/** The label of such a button, with a real minus sign */
+export function getStepLabel(step: number): string {
+    return step > 0 ? `+${step}` : `−${-step}`;
+}
+
 const COLORS = {
     port: '#c62828',
     starboard: '#2e7d32',

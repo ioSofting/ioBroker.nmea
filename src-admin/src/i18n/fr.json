@@ -17,5 +17,16 @@
   "custom_nmea_current": "envoyé au NMEA",
   "custom_nmea_current_na": "aucune valeur",
   "custom_nmea_tank_instance_dup": "⚠ Cette instance est déjà utilisée par un autre capteur du même type — le traceur peut les fusionner.",
-  "custom_nmea_reorder": "Glisser pour réordonner"
+  "custom_nmea_reorder": "Glisser pour réordonner",
+  "custom_nmea_oid_ack": "Acquitté",
+  "custom_nmea_oid_from": "Source",
+  "custom_nmea_oid_last_change": "Dernière modification",
+  "custom_nmea_oid_last_update": "Dernière mise à jour",
+  "custom_nmea_oid_no": "non",
+  "custom_nmea_oid_no_state": "Pas un état (%s)",
+  "custom_nmea_oid_no_value": "Pas encore de valeur",
+  "custom_nmea_oid_not_found": "Objet introuvable",
+  "custom_nmea_oid_raw_value": "Valeur brute",
+  "custom_nmea_oid_value": "Valeur",
+  "custom_nmea_oid_yes": "oui"
 }

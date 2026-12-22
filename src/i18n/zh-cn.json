@@ -7,5 +7,6 @@
   "pressureAlarm": "压力在 %s 秒内下降了 %s 毫巴。",
   "Substitute values": "替代值",
   "Substitute values are used": "正在使用替代值",
-  "Values that the bus does not deliver": "总线未提供的值"
+  "Values that the bus does not deliver": "总线未提供的值",
+  "Orca Core connected": "Orca Core 已连接"
 }

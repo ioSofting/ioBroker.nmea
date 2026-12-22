@@ -47,8 +47,8 @@ export interface AddressClaimConfig {
 }
 
 export class AddressClaim {
-    private intervals: ReturnType<typeof setInterval>[] = [];
-    private timeouts: ReturnType<typeof setTimeout>[] = [];
+    private intervals: (ioBroker.Interval | undefined)[] = [];
+    private timeouts: (ioBroker.Timeout | undefined)[] = [];
     private name: bigint;
 
     constructor(
@@ -108,24 +108,24 @@ export class AddressClaim {
         this.adapter.log.info(`[addressClaim] enabled, src=${this.cfg.src}, NAME=0x${this.name.toString(16)}`);
         // Address-Claim immediately so anyone listening can build their device list.
         this.sendAddressClaim();
-        this.intervals.push(setInterval(() => this.sendAddressClaim(), 60_000));
+        this.intervals.push(this.adapter.setInterval(() => this.sendAddressClaim(), 60_000));
 
         // Product info shortly after (let the claim propagate first).
-        this.timeouts.push(setTimeout(() => this.sendProductInfo(), 500));
-        this.intervals.push(setInterval(() => this.sendProductInfo(), 10_000));
+        this.timeouts.push(this.adapter.setTimeout(() => this.sendProductInfo(), 500));
+        this.intervals.push(this.adapter.setInterval(() => this.sendProductInfo(), 10_000));
 
         if (this.cfg.raymarineDeviceId && this.cfg.raymarineDeviceId !== 0) {
-            this.timeouts.push(setTimeout(() => this.sendRaymarineDeviceId(), 1000));
-            this.intervals.push(setInterval(() => this.sendRaymarineDeviceId(), 2000));
+            this.timeouts.push(this.adapter.setTimeout(() => this.sendRaymarineDeviceId(), 1000));
+            this.intervals.push(this.adapter.setInterval(() => this.sendRaymarineDeviceId(), 2000));
         }
     }
 
     stop(): void {
         for (const t of this.intervals) {
-            clearInterval(t);
+            this.adapter.clearInterval(t);
         }
         for (const t of this.timeouts) {
-            clearTimeout(t);
+            this.adapter.clearTimeout(t);
         }
         this.intervals = [];
         this.timeouts = [];

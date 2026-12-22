@@ -10,7 +10,7 @@
 import type { SubstituteItem, SubstituteType } from '../types';
 import { type LatLon, parseLatLon } from './anchorAlarm';
 import { isPlausibleDepth } from './plausibility';
-import { computeApparentFromTrue, normDeg, signedDeg } from './wind';
+import { computeApparentFromTrue, computeTrueFromApparent, normDeg, signedDeg } from './wind';
 
 /** `state.q` of a substitute value ("substitute value from device or instance") */
 export const Q_SUBSTITUTE = 0x40;
@@ -21,6 +21,32 @@ type Texts = Record<ioBroker.Languages, string>;
 
 /** The values that can have a source of their own, as in the settings */
 export const SUBSTITUTE_NAMES: Record<SubstituteType, Texts> = {
+    windSpeedApparent: {
+        en: 'Apparent wind speed',
+        de: 'Scheinbare Windgeschwindigkeit',
+        ru: 'Скорость вымпельного ветра',
+        pt: 'Velocidade do vento aparente',
+        nl: 'Schijnbare windsnelheid',
+        fr: 'Vitesse du vent apparent',
+        it: 'Velocità del vento apparente',
+        es: 'Velocidad del viento aparente',
+        pl: 'Prędkość wiatru pozornego',
+        uk: 'Швидкість вимпельного вітру',
+        'zh-cn': '视风速',
+    },
+    windAngleApparent: {
+        en: 'Apparent wind angle',
+        de: 'Scheinbarer Windwinkel',
+        ru: 'Угол вымпельного ветра',
+        pt: 'Ângulo do vento aparente',
+        nl: 'Schijnbare windhoek',
+        fr: 'Angle du vent apparent',
+        it: 'Angolo del vento apparente',
+        es: 'Ángulo del viento aparente',
+        pl: 'Kąt wiatru pozornego',
+        uk: 'Кут вимпельного вітру',
+        'zh-cn': '视风角',
+    },
     windSpeed: {
         en: 'True wind speed',
         de: 'Wahre Windgeschwindigkeit',
@@ -129,16 +155,26 @@ export const SUBSTITUTE_NAMES: Record<SubstituteType, Texts> = {
 
 const TYPES = Object.keys(SUBSTITUTE_NAMES) as SubstituteType[];
 
+type WindType = 'windSpeedApparent' | 'windAngleApparent' | 'windSpeed' | 'windDirection';
+
+/** The values of one wind sensor: if one of them stands for another one, that is no second failure */
+export const WIND_TYPES: string[] = [
+    'windSpeedApparent',
+    'windAngleApparent',
+    'windSpeed',
+    'windDirection',
+] satisfies WindType[];
+
 /** What the bus delivers: the values of the settings and what is calculated or needed besides them */
-type Signal = SubstituteType | 'twa' | 'awa' | 'aws' | 'pilotHeading' | 'depthOffset';
+type Signal = SubstituteType | 'twa' | 'pilotHeading' | 'depthOffset';
 
 /** The states that tell that the bus delivers a value */
 const SIGNALS: Record<string, Signal> = {
     'windData.windSpeedTrue': 'windSpeed',
     'windData.windDirectionTrue': 'windDirection',
     'windData.windAngleTrue': 'twa',
-    'windData.windAngleApparent': 'awa',
-    'windData.windSpeedApparent': 'aws',
+    'windData.windAngleApparent': 'windAngleApparent',
+    'windData.windSpeedApparent': 'windSpeedApparent',
     'vesselHeading.headingTrue': 'heading',
     'seatalkPilotHeading.headingMagneticTrue': 'pilotHeading',
     'cogSogRapidUpdate.cogTrue': 'cog',
@@ -225,7 +261,7 @@ export const SUBSTITUTE_STATES: Record<string, SubstituteState> = {
 /** Below this speed (kn) the course over ground says nothing about where the bow points */
 const MIN_COURSE_SPEED = 1.5;
 
-/** So old may the value of a source be, if the settings do not tell: a weather service answers once an hour */
+/** So old may the value of a source be, if the settings do not tell: a weather service (true wind) answers once an hour */
 const MAX_AGE_WIND_MS = 120 * 60_000;
 const MAX_AGE_MS = 5 * 60_000;
 
@@ -282,9 +318,12 @@ export function convertSource(type: SubstituteType, val: unknown, unit: unknown)
         return 'value';
     }
     const unitText = typeof unit === 'string' ? unit.trim().toLowerCase() : '';
-    if (type === 'windDirection' || type === 'heading' || type === 'cog') {
+    if (type === 'windDirection' || type === 'windAngleApparent' || type === 'heading' || type === 'cog') {
         const deg = unitText === 'rad' ? (num * 180) / Math.PI : num;
-        return Math.abs(deg) <= 360 ? normDeg(deg) : 'value';
+        if (Math.abs(deg) > 360) {
+            return 'value';
+        }
+        return type === 'windAngleApparent' ? signedDeg(deg) : normDeg(deg);
     }
     if (type === 'depth') {
         const factor =
@@ -546,14 +585,20 @@ export class Substitutes {
             });
         };
         /** The value for the calculations; writes it if the bus does not deliver it */
-        const use = (type: Exclude<SubstituteType, 'position'>, digits: number, ...ids: string[]): number | null => {
-            const found = this.find(type, now);
+        const write = (
+            type: Exclude<SubstituteType, 'position'>,
+            found: Found | null,
+            digits: number,
+            ids: string[],
+        ): number | null => {
             if (this.isFailed(type, now) && (found || this.known.has(type))) {
                 ids.forEach(id => states.set(id, found && round(found.val, digits)));
                 note(type, found && found.source);
             }
             return found && found.val;
         };
+        const use = (type: Exclude<SubstituteType, 'position'>, digits: number, ...ids: string[]): number | null =>
+            write(type, this.find(type, now), digits, ids);
 
         const heading = use('heading', 1, 'vesselHeading.headingTrue');
         const cog = use('cog', 1, 'cogSogRapidUpdate.cogTrue');
@@ -564,9 +609,7 @@ export class Substitutes {
             const offset = (this.bus.get('depthOffset')?.val as number | undefined) ?? 0;
             states.set('waterDepth.depth', depth === null ? null : round(Math.max(0, depth - offset), 2));
         }
-        const tws = use('windSpeed', 2, 'windData.windSpeedTrue', 'windData.windSpeedAverage', 'windData.windSpeedMax');
-        const twd = use('windDirection', 1, 'windData.windDirectionTrue', 'windData.windDirectionAverage');
-        this.resolveWindAtBoat({ heading, cog, sog, stw, tws, twd }, now, states);
+        this.resolveWind({ heading, cog, sog, stw }, now, states, write, note);
 
         // the last known position is worth more than none: it stays, and its time tells its age
         const place = this.isFailed('position', now) ? this.direct('position', now) : null;
@@ -602,34 +645,83 @@ export class Substitutes {
         }
     }
 
-    /** The angle to the true wind and the apparent wind, if the bus does not deliver them */
-    private resolveWindAtBoat(
-        boat: Record<'heading' | 'cog' | 'sog' | 'stw' | 'tws' | 'twd', number | null>,
+    /**
+     * The wind: a wind meter on board measures the apparent one, a weather service knows the true one, and the other is
+     * calculated with the motion of the boat. What is measured on board comes first.
+     */
+    private resolveWind(
+        boat: Record<'heading' | 'cog' | 'sog' | 'stw', number | null>,
         now: number,
         states: Map<string, ioBroker.StateValue>,
+        write: (type: WindType, found: Found | null, digits: number, ids: string[]) => number | null,
+        note: (type: WindType, source: string | null) => void,
     ): void {
-        const { heading, cog, sog, stw, tws, twd } = boat;
-        const isKnown = twd !== null || this.known.has('windSpeed') || this.known.has('aws');
+        const { heading, cog, sog, stw } = boat;
+        // through the water first, as for the measured wind
+        const isWater = stw !== null && this.fromBus('stw', now) !== null;
+        const speed = isWater ? stw : (sog ?? stw);
+        const course = isWater ? heading : (cog ?? heading);
+
+        const aws = this.directNumber('windSpeedApparent', now);
+        const awa = this.directNumber('windAngleApparent', now);
+        // without a heading everything is relative to the bow: only the compass directions are missing
+        const measured =
+            aws && awa && speed !== null
+                ? computeTrueFromApparent(
+                      awa.val,
+                      aws.val,
+                      speed,
+                      heading === null ? 0 : (course ?? heading),
+                      heading ?? 0,
+                  )
+                : null;
+        const findTrue = (type: WindType, val: number | null | undefined, source: WindType): Found | null =>
+            typeof val === 'number' && this.isFailed(type, now) ? { val, source } : this.directNumber(type, now);
+
+        const tws = write('windSpeed', findTrue('windSpeed', measured?.tws, 'windSpeedApparent'), 2, [
+            'windData.windSpeedTrue',
+            'windData.windSpeedAverage',
+            'windData.windSpeedMax',
+        ]);
+        const measuredTwd = heading === null ? null : measured?.twd;
+        const twd = write('windDirection', findTrue('windDirection', measuredTwd, 'windAngleApparent'), 1, [
+            'windData.windDirectionTrue',
+            'windData.windDirectionAverage',
+        ]);
+        const calculated =
+            tws === null || twd === null || heading === null || speed === null || course === null
+                ? null
+                : computeApparentFromTrue(twd, tws, speed, course, heading);
+
+        const isKnown = twd !== null || this.known.has('windSpeed') || this.known.has('windSpeedApparent');
         const set = (id: string, val: number | null, digits: number): void => {
             if (val !== null || isKnown) {
                 states.set(id, val === null ? null : Math.round(val * 10 ** digits) / 10 ** digits);
             }
         };
+        /** Only with a source of its own: else the apparent wind is no value of the settings */
+        const tell = (type: WindType, found: Found | null, source: WindType): void => {
+            if (this.sources.some(item => item.type === type)) {
+                note(type, found ? found.source : calculated && source);
+            }
+        };
         if (this.isFailed('twa', now)) {
-            set('windData.windAngleTrue', twd === null || heading === null ? null : signedDeg(twd - heading), 1);
+            const angle = twd === null || heading === null ? measured?.twa : signedDeg(twd - heading);
+            set('windData.windAngleTrue', angle ?? null, 1);
         }
-        if (this.isFailed('aws', now)) {
-            // through the water first, as for the measured wind
-            const isWater = stw !== null && this.fromBus('stw', now) !== null;
-            const speed = isWater ? stw : (sog ?? stw);
-            const course = isWater ? heading : (cog ?? heading);
-            const wind =
-                tws === null || twd === null || heading === null || speed === null || course === null
-                    ? null
-                    : computeApparentFromTrue(twd, tws, speed, course, heading);
-            set('windData.windSpeedApparent', wind && wind.aws, 2);
-            set('windData.windAngleApparent', wind && wind.awa, 1);
-            set('windData.windDirectionApparent', wind && wind.awd, 1);
+        if (this.isFailed('windSpeedApparent', now)) {
+            set('windData.windSpeedApparent', aws ? aws.val : calculated && calculated.aws, 2);
+            tell('windSpeedApparent', aws, 'windSpeed');
+        }
+        if (this.isFailed('windAngleApparent', now)) {
+            const angle = awa ? awa.val : calculated && calculated.awa;
+            set('windData.windAngleApparent', angle, 1);
+            set(
+                'windData.windDirectionApparent',
+                angle === null || heading === null ? null : normDeg(heading + angle),
+                1,
+            );
+            tell('windAngleApparent', awa, 'windDirection');
         }
     }
 

@@ -7,5 +7,6 @@
   "pressureAlarm": "Давление падает на %s мбар в %s",
   "Substitute values": "Замещающие значения",
   "Substitute values are used": "Используются замещающие значения",
-  "Values that the bus does not deliver": "Значения, которые шина не передаёт"
+  "Values that the bus does not deliver": "Значения, которые шина не передаёт",
+  "Orca Core connected": "Orca Core подключён"
 }

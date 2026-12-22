@@ -9,7 +9,7 @@
 import type { NmeaConfig, SubstituteType } from '../types';
 import { type AnchorAlarm, type LatLon, parseLatLon } from './anchorAlarm';
 import { haversine } from './anchorTracker';
-import { type SourceProblem, SUBSTITUTE_NAMES, type Substitutes, type Substitution } from './substitutes';
+import { type SourceProblem, SUBSTITUTE_NAMES, type Substitutes, type Substitution, WIND_TYPES } from './substitutes';
 
 type Texts = Record<ioBroker.Languages, string>;
 
@@ -474,7 +474,8 @@ export async function readHealthInput(
         badSources: substitutes?.getProblems(now) ?? [],
     };
     for (const { type, source, since, seen } of substitutions) {
-        if (source && seen && now - since >= SENSOR_GRACE_MS) {
+        // a wind that is calculated from the other one belongs to the same sensor
+        if (source && seen && now - since >= SENSOR_GRACE_MS && !WIND_TYPES.includes(source)) {
             input.failedSensors.push({ type, source, since });
         }
     }

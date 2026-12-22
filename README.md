@@ -12,6 +12,7 @@ To use this adapter, you need a hardware that can read NMEA-2000 bus and convert
 - or [Raspberry PI with PiCAN-M](https://www.skpang.co.uk/collections/hats/products/copy-of-pican-m-with-can-bus-micro-c-and-rs422-connector-no-smps)
 - [Yacht Devices YDWG-02/03](https://www.yachtd.com/products/wifi_gateway.html)
 - [Yacht Devices YDEN-02/03](https://www.yachtd.com/products/ethernet_gateway.html)
+- or an [Orca Core](https://getorca.com/orca-core), over the network and only for reading, see [below](#orca-core)
 
 PiCAN-M could work with Raspberry 4 and [5](https://copperhilltech.com/blog/testing-pican-can-bus-hats-with-the-raspberry-pi-5/).
 
@@ -69,6 +70,27 @@ Enable server N2 with TCP protocol and bidirectional mode.
 
 UDP could work too, but the gateway sends the data into the network continuously, so the bus could be overloaded.
 
+## Orca Core
+The adapter reads an Orca Core over the network, in one of two ways:
+- as the only source: choose *Orca Core* as hardware type;
+- beside a gateway: enable *Also read an Orca Core*. The gateway has priority, and from the Orca Core comes only what the gateway does
+  not deliver for 10 seconds: a single value, a ship, or everything if the gateway fails.
+
+The Orca Core must be in the same network as ioBroker. Without an address in the settings the adapter looks for it (mDNS); if it is not
+found, e.g. in another subnet, enter its IP address. The state `info.orcaCore` shows if it is connected.
+
+These data are used: position, satellites, course and speed over ground, heading, variation, rate of turn, heel and pitch, wind, depth,
+speed through water, water temperature, rudder, batteries, date and time, way to the waypoint, and the AIS targets with their details.
+They get into the same states as the ones of a gateway, so the widgets, the chart plotter, the anchor alarm and the track work with them.
+If several devices deliver the same value, the one calculated by the Orca Core is taken.
+
+- **The adapter only reads.** The autopilot, the media player and the own values for the bus (page "Simulate") need a gateway.
+- **At anchor** the Orca Core may hold its position although the boat moves, until it is about 10 m away. The anchor alarm then comes later:
+  prefer the position of a gateway or an auxiliary position.
+- Orca documents no interface. It is known from the projects [signalk-orca-core](https://github.com/trondhindenes/signalk-orca-core) by
+  Trond Hindenes and [OrcaCore2-AnchorWatch](https://github.com/tvangaalen/OrcaCore2-AnchorWatch) by tvangaalen, and an update of
+  the Orca Core may change it. Values that the adapter does not know are in the log with the level `debug`.
+
 ## Todo
 - Encode code
 - AIS
@@ -97,6 +119,11 @@ iobroker ALL=(ALL) timedatectl set-timezone
 Actually, only one autopilot is supported: Raymarine
 
 The development of Simrad/navico/B&G is not completed yet.
+
+### Is it switched on?
+`autoPilot.available` is `true` while the autopilot sends and can steer. The compass of a Raymarine Evolution autopilot gets
+its power from the bus and goes on with "Standby" while the drive is switched off. nmea recognizes this by the angle of the
+rudder, which is missing then. While the bus is silent, the state keeps its last value.
 
 ### Wind datum display
 For Raymarine units that publish the "Pilot Wind Datum" (PGN 65345), the adapter stores the
@@ -140,20 +167,54 @@ the chart plotter exists only as a web component:
 - **Own chart**: the URL of tiles (`{z}`, `{x}`, `{y}`, or `{-y}` for TMS) or of a WMS (`{bbox}`, EPSG:3857) replaces the map, e.g.
   a tile server on board, which works without internet, or an official chart like the one of Norway:
   `https://cache.kartverket.no/v1/wmts/1.0.0/sjokartraster/default/webmercator/{z}/{y}/{x}.png`
+- **Follow the boat**: the chart keeps the boat in the middle (with the course up a bit lower, to show more of what is ahead).
+  Moving the chart with a finger, the mouse or the arrow keys stops that, and the chart stays where it was moved to. The button with
+  the target, or moving the boat back into the middle of the chart, lets it follow the boat again. The button is lit while it follows.
 - **Collision warning**: a ship that comes closer than *CPA* within *TCPA* turns red and is named above the chart, the most
   urgent first. It is calculated from course and speed of both ships and is only shown while the page is open.
 - **Route**: the active route and waypoint that the plotter or the navigation software sends on the bus (PGN 129284 and 129285).
-- **Track**: the way since the page was opened, and before that from the default history instance if it logs
-  `gnssPositionData.latitude` and `gnssPositionData.longitude`.
-- **Wind**: the yellow drop at the boat shows the true wind: it lies on the side the wind comes from, and its tip points where it
-  blows to. In it stands the speed (TWS) in knots.
+- **Plan a route**: the button with the points starts the route planner. Every tap on the water sets a waypoint (the route begins at
+  the boat), and the adapter finds the way between them where the water is deep enough, around land and shallows. Drag a waypoint to
+  move it, drag or tap the line to add one in between, tap a waypoint to delete it; every step can be undone. The card shows length,
+  duration, the shallowest place and what is not good: parts over land, too shallow or of unknown depth are red and dashed, and a tap
+  on the warning shows them. A canal or a dredged channel may be too narrow for the depths, and the way goes a long way around: tap
+  the waypoint behind it, choose *Straight line* and drag the line along the canal. In a harbor the depths are not detailed enough, there the line is only dashed. The depth the boat needs and
+  the speed for the duration are in the settings of the adapter ("Route and track"). The depths are those of EMODnet: the seas of Europe,
+  a grid of about 100 m, without tides. The adapter loads them from the internet when it needs them and keeps them for a year.
+  **The route is only a planning aid**: what is smaller than the grid, e.g. a narrow spit, a pier or a dam, is not in the depths, and
+  the route may lead across it. It also knows no tides, bridges, restricted areas, buoys and traffic separation schemes.
+- **Routes of a chart plotter**: while a plotter on the bus follows a route, e.g. a Raymarine Axiom, the card of the route planner
+  offers to take it over, with the names of its waypoints. Its legs stay straight lines as they were planned there, and the card
+  shows where they lead over shallow water or land. Plotters send only the route they follow, not the saved ones, and they do not
+  take a route from the adapter over the bus, so the way back is a file: *Save as GPX* saves the planned route with all its turns, to be copied onto the
+  memory card and imported there (on an Axiom: *My data*, *Import/Export*). *Open GPX* plans with a route that a plotter or another
+  program saved; if the file has several, the card asks which one. A plotter takes only a limited number of points per route: if it
+  refuses the file, plan the route in parts.
+- **Track**: the adapter records the way of the boat, and the chart shows the last 4 hours (or as chosen in the menu of the layers: up
+  to 30 days). The color is the speed: by day the darker the faster, by night the brighter the faster, the scale is below. The small
+  marks across the track are at full minutes, e.g. every 10: the farther apart, the faster. A tap on the track shows when the
+  boat was there and how fast. "Record the track" in the same menu switches the recording off and on. Without a recording (or before
+  it) the track comes from the default history instance, if it logs `gnssPositionData.latitude` and `gnssPositionData.longitude`.
+- **Wind**: the yellow pointer at the boat shows the true wind: it lies on the side the wind comes from, and its tip points where it
+  blows to. In it stands the speed (TWS) in knots. When the wind shifts, the pointer turns smoothly around the boat.
 - **Instruments**: the dial beside the chart is the one of the wind instrument. A touch on it, or on the names above it, changes to
-  the dial of the autopilot and back. It only shows what the autopilot does, it does not steer. Below both the rudder. A colored
-  dot beside "Autopilot" tells that it steers.
+  the dial of the autopilot and back. Below both the rudder. A colored dot beside "Autopilot" tells that it steers.
+  Without an autopilot that is switched on there is only the wind, and without an angle no rudder.
+- **Steer**: below the dial of the autopilot are its buttons. They act at once, without a question. *Standby*, *Auto* and *Wind*
+  switch the mode: the button blinks until the autopilot reports the new mode, and if it does not do so within 5 seconds, a warning
+  stands above the chart. -10, -1, +1 and +10 change the course by so many degrees, in Wind mode the wind angle; they are locked in
+  Standby and Track. All of them are locked while the bus is silent.
 - **Own boat**: a sailing boat, a motor boat or a catamaran, as soon as the adapter knows it (see below), and in its real size where
   the chart is large enough.
 - **Tap** a ship for its data with CPA and TCPA, or the water for position, bearing, distance and depth on the chart. The compass
   switches between north up and course up; two fingers or the mouse wheel change the range.
+- **Boats without AIS**: with the adapter marine-vision and its camera the chart
+  shows the boats around that send no AIS, as teal dots where the camera sees them; a ring: their distance is uncertain. A tap shows
+  the picture, bearing, distance and when the boat was seen last, and a line on the chart between which distances it lies. Ships with
+  AIS get their picture as well, beside their data; `≈` marks a picture of the place the AIS reports, where the camera did not recognize
+  the boat. A tap on the picture makes it larger. The positions are estimates and give no collision warning. Which instance of
+  marine-vision the chart takes is chosen in the settings of nmea ("Chart plotter": all, one or none). The ships with AIS come from
+  the bus and are drawn without marine-vision as well.
 - **Copy a position**: a tap on the position below the instruments, or on the one of a tapped place, copies it to the clipboard,
   e.g. `54°18.000' N 010°06.000' E`.
 - Values that the bus no longer sends are shown as `—` after 90 seconds (with the default settings of the instance), all of them
@@ -188,6 +249,21 @@ What the boat is comes from there as well:
 
 A value that is not known is `null`.
 
+## Route planner and track
+The chart plotter plans routes and shows the track (see there), but both work without it as well:
+
+| State | Content |
+|-------|---------|
+| `route.waypoints` | Writable: the waypoints as a JSON list, e.g. `[{"lat": 54.43, "lon": 10.19, "name": "Lighthouse"}, {"lat": 54.86, "lon": 10.52}]`, at most 100. With `"direct": true` the way to this waypoint is a straight line. The adapter calculates the route as soon as it changes |
+| `route.path` | The calculated route as JSON: for every leg its length (NM), its points `[lat, lon]` and the parts that are not good (`harbor`, `shallow`, `land`, `unknown`) |
+| `route.status` | 0: no route, 1: calculating, 2: ready, 3: check it, parts of it are not good, 4: the depths could not be loaded |
+| `route.distance`, `route.duration` | NM, and hours at the speed of the settings |
+| `track.recording` | Writable: record the track. On by default |
+
+The track is kept in the data directory of the instance, one file per day (`tracks/2026-06-01.csv`: time stamp, latitude,
+longitude, speed in knots). On a straight way there is one point per minute, in curves and when the speed changes there are more,
+and none while the boat lies in the harbor or at anchor.
+
 ## Substitute values
 If a sensor fails on the way, or the gateway is not reachable at all, nmea can go on with values from elsewhere: the wind
 of a weather service, the position, course and speed of a second GPS, and so on. Switch it on in the settings on the tab
@@ -196,8 +272,10 @@ value is used.
 
 | Value | State | Without a source of its own |
 |-------|-------|-----------------------------|
-| True wind speed | `windData.windSpeedTrue` | none |
-| True wind direction | `windData.windDirectionTrue` | none |
+| Apparent wind speed | `windData.windSpeedApparent` | calculated from the true wind |
+| Apparent wind angle | `windData.windAngleApparent` | calculated from the true wind |
+| True wind speed | `windData.windSpeedTrue` | calculated from the apparent wind |
+| True wind direction | `windData.windDirectionTrue` | calculated from the apparent wind |
 | Heading (true) | `vesselHeading.headingTrue` | compass of the autopilot, else the course over ground from 1.5 kn on |
 | Course over ground | `cogSogRapidUpdate.cogTrue` | heading, from 1.5 kn through the water on |
 | Speed over ground | `cogSogRapidUpdate.sog` | speed through water |
@@ -205,7 +283,12 @@ value is used.
 | Water depth | `waterDepth.waterDepthTrue` | none |
 | Position | `gnssPositionData.*` | auxiliary position of the anchor alarm |
 
-The angle to the wind and the apparent wind are calculated from the true wind, the heading and the speed of the boat.
+A wind meter on board, e.g. a weather station, measures the apparent wind: enter it as "Apparent wind speed" and
+"Apparent wind angle" (from the bow: 0° is ahead, port is negative or above 180°). A weather service knows the true wind.
+nmea calculates the other one with the heading and the speed of the boat. If both are there, the wind measured on board is
+used, and the weather service only while the wind meter has no current value. Without a heading the true wind direction
+cannot be calculated and still comes from the weather service.
+
 The values without a source of their own are replaced only on a boat that had the sensor before.
 
 - A value is replaced if the bus did not deliver it for 10 seconds (adjustable), and the measured one is used again as
@@ -213,8 +296,11 @@ The values without a source of their own are replaced only on a boat that had th
 - The substitutes are written into the same states as the measured values, with the quality `0x40` (substitute value of an
   instance). So every visualization shows them. The web components for the chart plotter, the wind, the compass and a
   single value mark them with `≈`.
-- A value of a source is used for 5 minutes, that of the wind for 2 hours, because a weather service updates it rarely. It
-  can be set for every source. The unit of a speed comes from the state or from the settings (kn, m/s, km/h, mph, bft).
+- A value of a source is used for 5 minutes, that of the true wind for 2 hours, because a weather service updates it
+  rarely. It can be set for every source. The unit of a speed comes from the state or from the settings (kn, m/s, km/h,
+  mph, bft).
+- The settings show below every state its current value and how long ago it was updated. A wrong state, or one that is too
+  old to be used, is seen at once.
 - If there is no substitute, the state becomes `null` with the quality `0x82` (sensor not connected). Only the last known
   position stays.
 - `substitute.active` tells if a substitute is used, and `substitute.values` lists all missing values with their source
@@ -247,13 +333,27 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 -->
 ## Changelog
 ### **WORK IN PROGRESS**
+- (@ioSofting) The data can be read from an Orca Core over the network, instead of a gateway or beside it for everything that the gateway does not deliver
 - (@ioSofting) Substitute values: if a sensor fails or the gateway is not connected, the values are taken from other states, e.g. the wind of a weather service or a second GPS
+- (@ioSofting) Substitute values: the apparent wind of a wind meter on board can be a source, the true wind is calculated from it; it goes before the wind of a weather service
+- (@ioSofting) The settings show below every chosen state its current value and how long ago it was updated (live, details in the tooltip); a state that does not exist is marked
 - (@ioSofting) The wind is calculated also without a compass, and at a wind speed of 0
 - (@ioSofting) The values of the bus have the right type (number or string) instead of `mixed`, so admin offers the chart for them
 - (@ioSofting) nmea reports wrong settings and failed sensors to the page "Health" of admin
 - (@ioSofting) The name, the MMSI and the call sign of the boat can be entered in the settings. The own boat is no AIS target anymore, its objects are deleted
 - (@ioSofting) nmea knows what the boat is: sailing or motor boat, catamaran, length, beam and draft (`info.*`), from the own AIS transponder or from the settings
-- (@ioSofting) New web component `iob-nmea-chart-plotter`: a sea chart with depths, sea marks, route, track, the true wind at the boat and AIS targets with collision warning (CPA/TCPA) that look like sailing boats, motor boats, catamarans, ferries, freighters and so on, and beside it depth, speed, course, the dial of the wind or of the autopilot, the rudder and the way to the waypoint
+- (@ioSofting) New web component `iob-nmea-chart-plotter`: a sea chart with depths, sea marks, route, track, the true wind at the boat and AIS targets with collision warning (CPA/TCPA) that look like sailing boats, motor boats, catamarans, ferries, freighters and so on, and beside it depth, speed, course, the dial of the wind or of the autopilot with buttons to steer, the rudder and the way to the waypoint
+- (@ioSofting) Chart plotter: route planner. The waypoints are set on the chart (or in the state `route.waypoints`), and the adapter finds the way between them where the water is deep enough for the boat (`route.path`, `route.distance`, `route.duration`)
+- (@ioSofting) Chart plotter: the route planner takes over the route that a plotter on the bus follows (e.g. a Raymarine Axiom), and opens and saves routes as GPX files for the memory card of a plotter
+- (@ioSofting) Chart plotter: a chart that is moved so that the boat is in the middle again follows the boat again, and the button *Follow the boat* is lit while it follows
+- (@ioSofting) The adapter records the track of the boat with its speed (`track.recording`). The chart plotter shows it in the colors of the speed, for up to 30 days
+- (@ioSofting) Chart plotter: with the adapter marine-vision it shows the picture of a boat in its data, and the boats without AIS that the camera sees at their estimated position. The instance of marine-vision is chosen in the settings
+- (@ioSofting) Autopilot: the new state `autoPilot.available` tells if it is switched on. The chart plotter shows the autopilot only then, and the rudder only with an angle
+- (@ioSofting) The own values (temperature, humidity, pressure, tanks) are sent once every 2 seconds. Before, every start sent them up to 24 times per second, also after the connection was lost, and a Yacht Devices gateway could hang
+- (@ioSofting) The settings are translated completely and fit on small and large screens. The timers of the gateways and of the device announcement are the ones of the adapter and end with it
+- (@ioSofting) A Yacht Devices gateway that is back does not get at once everything that waited in the meantime
+- (@ioSofting) Autopilot: commands are dropped while the gateway is not connected. Before, they were sent when it was back, and the autopilot could take over the helm by itself
+- (@ioSofting) Autopilot: after a command `autoPilot.heading` shows the true heading as always, not the magnetic one until the next report of the pilot
 
 ### 3.4.2 (2026-12-17)
 - (@GermanBluefox) Commands to the media player, the autopilot and the anchor alarm are confirmed with ack

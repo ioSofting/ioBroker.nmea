@@ -40,7 +40,7 @@ describe('System health: findings', () => {
         assert.deepEqual(position('54.3502;10.1405'), []);
         assert.deepEqual(position('{"lat": 54.3502, "lon": 10.1405}'), []);
         // nothing to compare with
-        assert.deepEqual(position('38.8;20.7', null), []);
+        assert.deepEqual(position('54.4;10.2', null), []);
     });
 
     it('finds longitude and latitude in the wrong order', () => {

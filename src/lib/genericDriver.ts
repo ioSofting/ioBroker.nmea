@@ -8,6 +8,9 @@ interface ExtendedEmitter extends EventEmitter {
     setProviderError: (id: string, msg: string) => void;
 }
 
+/** Without a packet for this time the bus is not reachable: every device sends several times a second */
+const ALIVE_MS = 5_000;
+
 export abstract class GenericDriver {
     protected readonly adapter: ioBroker.Adapter;
 
@@ -15,10 +18,21 @@ export abstract class GenericDriver {
 
     protected readonly app: ExtendedEmitter;
 
+    /** When the last packet arrived, in the time of the process: the clock of the system can jump (GPS time) */
+    private lastPacket: number | null = null;
+
     protected constructor(adapter: ioBroker.Adapter, settings: NmeaConfig, onData: (event: PGN) => void) {
         this.adapter = adapter;
-        this.onData = onData;
+        this.onData = event => {
+            this.lastPacket = performance.now();
+            onData(event);
+        };
         this.app = new EventEmitter() as ExtendedEmitter;
+    }
+
+    /** Packets arrive, so what is written now reaches the bus now */
+    isAlive(): boolean {
+        return this.lastPacket !== null && performance.now() - this.lastPacket < ALIVE_MS;
     }
 
     abstract start(): void;

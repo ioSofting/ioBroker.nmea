@@ -115,6 +115,114 @@ describe('Substitute values', () => {
         assert.deepEqual([...substitutes.resolve(now + 1000).states], []);
     });
 
+    describe('with a wind meter on board, which measures the apparent wind', () => {
+        const ON_BOARD = {
+            substitute: [
+                ...SOURCES.substitute,
+                { type: 'windSpeedApparent', oid: 'station.0.speed' },
+                { type: 'windAngleApparent', oid: 'station.0.direction' },
+            ],
+        };
+        const feedStation = (substitutes, now, speed = 18, angle = 326) => {
+            substitutes.setSource('station.0.speed', 'kn');
+            substitutes.setSource('station.0.direction', '°');
+            substitutes.onSource('station.0.speed', { val: speed, ts: now });
+            substitutes.onSource('station.0.direction', { val: angle, ts: now });
+        };
+        const failWind = (...others) => {
+            const substitutes = new Substitutes(ON_BOARD, NS, START);
+            feedSources(substitutes, START);
+            deliver(substitutes, START);
+            deliver(substitutes, START + 12_000, without(...WIND, ...others));
+            return substitutes;
+        };
+
+        it('calculates the true wind from it as for the sensor of the bus', () => {
+            const substitutes = failWind();
+            feedStation(substitutes, START);
+            const result = substitutes.resolve(START + 12_000);
+            const get = id => result.states.get(`windData.${id}`);
+            assert.equal(get('windSpeedApparent'), 18);
+            assert.equal(get('windAngleApparent'), -34);
+            assert.equal(get('windDirectionApparent'), 56);
+            // through the water with 5.5 kn, the bow at 90°
+            const wind = computeTrueFromApparent(-34, 18, 5.5, 90, 90);
+            near(get('windSpeedTrue'), wind.tws, 0.01);
+            near(get('windDirectionTrue'), wind.twd);
+            near(get('windAngleTrue'), wind.twa);
+            assert.equal(get('windSpeedAverage'), get('windSpeedTrue'));
+            assert.equal(get('windDirectionAverage'), get('windDirectionTrue'));
+            // it goes before the weather service
+            assert.deepEqual(sources(result), {
+                windSpeed: 'windSpeedApparent',
+                windDirection: 'windAngleApparent',
+                windSpeedApparent: 'station.0.speed',
+                windAngleApparent: 'station.0.direction',
+            });
+        });
+
+        it('does not use it while the sensor of the bus delivers', () => {
+            const substitutes = new Substitutes(ON_BOARD, NS, START);
+            feedSources(substitutes, START);
+            feedStation(substitutes, START);
+            deliver(substitutes, START + 12_000);
+            const result = substitutes.resolve(START + 12_000);
+            assert.deepEqual([...result.states], []);
+            assert.deepEqual(result.failed, []);
+        });
+
+        it('goes back to the weather service if it is too old', () => {
+            const substitutes = failWind();
+            feedStation(substitutes, START - 5 * MIN);
+            const result = substitutes.resolve(START + 12_000);
+            near(result.states.get('windData.windSpeedTrue'), 16.68, 0.01);
+            assert.equal(result.states.get('windData.windDirectionTrue'), 148);
+            const back = computeTrueFromApparent(
+                result.states.get('windData.windAngleApparent'),
+                result.states.get('windData.windSpeedApparent'),
+                5.5,
+                90,
+                90,
+            );
+            near(back.twd, 148, 0.2);
+            assert.deepEqual(sources(result), {
+                windSpeed: 'weather.0.windSpeed',
+                windDirection: 'weather.0.windDirection',
+                windSpeedApparent: 'windSpeed',
+                windAngleApparent: 'windDirection',
+            });
+        });
+
+        it('knows no direction over the compass without a heading', () => {
+            const boat = ['vesselHeading.headingTrue', 'cogSogRapidUpdate.cogTrue', 'speed.speedWaterReferenced'];
+            const substitutes = failWind(...boat, 'cogSogRapidUpdate.sog');
+            // at anchor: no course, no speed
+            substitutes.onSource('gps.0.course', { val: 93, ts: START - 60 * MIN });
+            substitutes.onSource('gps.0.speed', { val: 0, ts: START });
+            feedStation(substitutes, START, 7.58, 15);
+            const get = id => substitutes.resolve(START + 12_000).states.get(`windData.${id}`);
+            assert.equal(get('windSpeedTrue'), 7.58);
+            assert.equal(get('windAngleTrue'), 15);
+            assert.equal(get('windAngleApparent'), 15);
+            assert.equal(get('windDirectionApparent'), null);
+            // only the weather service knows it
+            assert.equal(get('windDirectionTrue'), 148);
+            substitutes.onSource('weather.0.windDirection', null);
+            assert.equal(get('windDirectionTrue'), null);
+            assert.equal(get('windAngleTrue'), 15);
+        });
+
+        it('leaves the true wind to the weather service if the speed of the boat is unknown', () => {
+            const substitutes = failWind('speed.speedWaterReferenced', 'cogSogRapidUpdate.sog');
+            substitutes.onSource('gps.0.speed', null);
+            feedStation(substitutes, START);
+            const { states } = substitutes.resolve(START + 12_000);
+            assert.equal(states.get('windData.windSpeedApparent'), 18);
+            near(states.get('windData.windSpeedTrue'), 16.68, 0.01);
+            assert.equal(states.get('windData.windAngleTrue'), 58);
+        });
+    });
+
     it('goes on without the gateway, also if it never was connected', () => {
         const substitutes = new Substitutes(SOURCES, NS, START);
         feedSources(substitutes, START);
@@ -293,6 +401,10 @@ describe('Substitute values', () => {
         assert.equal(convertSource('windSpeed', 5000, 'kn'), 'value');
         assert.equal(convertSource('windDirection', 360, ''), 0);
         assert.equal(convertSource('heading', -90, '°'), 270);
+        assert.equal(convertSource('windAngleApparent', 345, '°'), -15);
+        assert.equal(convertSource('windAngleApparent', -15, '°'), -15);
+        near(convertSource('windAngleApparent', Math.PI / 2, 'rad'), 90);
+        near(convertSource('windSpeedApparent', 10, 'm/s'), 19.44);
         near(convertSource('cog', Math.PI, 'rad'), 180);
         assert.equal(convertSource('windDirection', 'NW', ''), 'value');
         assert.equal(convertSource('depth', 250, 'cm'), 2.5);
@@ -355,6 +467,28 @@ describe('Substitute values: health and usages', () => {
         );
         assert.match(findings[0].message.en, /"True wind speed"\. It is replaced by weather\.0\.windSpeed\./);
         assert.match(findings[0].message.de, /"Wahre Windgeschwindigkeit" nicht mehr/);
+    });
+
+    it('reports one failed wind sensor, not also what is calculated from its substitute', async () => {
+        const settings = {
+            substitute: [
+                { type: 'windSpeedApparent', oid: 'station.0.speed' },
+                { type: 'windAngleApparent', oid: 'station.0.direction' },
+            ],
+        };
+        const substitutes = new Substitutes(settings, NS, START);
+        for (const oid of ['station.0.speed', 'station.0.direction']) {
+            substitutes.setSource(oid, 'kn');
+            substitutes.onSource(oid, { val: 12, ts: START + 60_000 });
+        }
+        deliver(substitutes, START);
+        deliver(substitutes, START + 70_000, without(...WIND));
+        const findings = await read(substitutes, START + 70_000);
+        assert.deepEqual(
+            findings.map(f => f.subject),
+            ['windSpeedApparent', 'windAngleApparent'],
+        );
+        assert.match(findings[0].message.de, /"Scheinbare Windgeschwindigkeit" nicht mehr/);
     });
 
     it('names a calculated substitute in the language', async () => {

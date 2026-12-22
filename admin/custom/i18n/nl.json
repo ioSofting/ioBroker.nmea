@@ -17,5 +17,16 @@
   "custom_nmea_current": "naar NMEA verzonden",
   "custom_nmea_current_na": "geen waarde",
   "custom_nmea_tank_instance_dup": "⚠ Deze instantie wordt al door een andere sensor van hetzelfde type gebruikt — de plotter kan ze samenvoegen.",
-  "custom_nmea_reorder": "Sleep om te herordenen"
+  "custom_nmea_reorder": "Sleep om te herordenen",
+  "custom_nmea_oid_ack": "Bevestigd",
+  "custom_nmea_oid_from": "Bron",
+  "custom_nmea_oid_last_change": "Laatst gewijzigd",
+  "custom_nmea_oid_last_update": "Laatst bijgewerkt",
+  "custom_nmea_oid_no": "nee",
+  "custom_nmea_oid_no_state": "Geen datapunt (%s)",
+  "custom_nmea_oid_no_value": "Nog geen waarde",
+  "custom_nmea_oid_not_found": "Object niet gevonden",
+  "custom_nmea_oid_raw_value": "Ruwe waarde",
+  "custom_nmea_oid_value": "Waarde",
+  "custom_nmea_oid_yes": "ja"
 }

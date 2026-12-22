@@ -4,9 +4,15 @@
  *
  * The chart: a street map (or satellite, or a chart of the own) with the depths as colored areas and the sea marks
  * (`charts.ts`), the boat with its heading and its COG vector, the track, the active route, the AIS targets with
- * their vectors and names, range rings and a scale. It follows the boat until it is moved; north up or course up,
- * for the day or for the night. A tap on a ship shows its data with CPA and TCPA, a tap on the water the position,
+ * their vectors and names, range rings and a scale. It follows the boat until it is moved, and again when the boat is
+ * moved back into the middle; north up or course up, for the day or for the night. A tap on a ship shows its data with CPA and TCPA, a tap on the water the position,
  * bearing, distance and the depth on the chart.
+ *
+ * The track has the color of the speed (`track.ts`). On the chart one can plan a route: the adapter finds the way
+ * between the waypoints (`routePlan.ts`).
+ *
+ * With the adapter marine-vision the chart also shows the boats without AIS its camera sees, at the position it
+ * estimates, and the data of a boat come with its picture (`vision.ts`).
  *
  * The instruments: depth with its last minutes, SOG, COG, heading, speed through the water, the wind and the way
  * to the waypoint. Water below the safety depth and ships that come too close turn red.
@@ -14,7 +20,7 @@
  * The element measures its chart (`ResizeObserver`), against the custom of the other components: the symbols and
  * texts of a chart keep their size when it gets bigger, only the visible part of the world changes.
  */
-import type { JSX, KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import type { CSSProperties, JSX, KeyboardEvent, PointerEvent, ReactNode } from 'react';
 
 import { defineWebComponent } from '@iobroker/web-components/element';
 
@@ -42,6 +48,7 @@ import {
 } from './chartView';
 import { type ChartWordKey, getChartWord } from './chartWords';
 import { type ChartPlotterSettings, getTag } from './constants';
+import { getRoutePoints, type GpxRoute, readGpx, writeGpx } from './gpx';
 import { Reading, RudderBar, SubstituteSign } from './chartGauge';
 import { ShipHull, ShipSymbol } from './ships';
 import { Hint } from './Hint';
@@ -70,8 +77,20 @@ import {
     windDrop,
 } from './nautic';
 import { NmeaElement, SYSTEM_CONFIG } from './NmeaElement';
-import { MODES, PILOT_DIAL_CSS, PilotDial, type PilotValues } from './pilotDial';
-import { loadTrack, thinTrack, type TrackPoint } from './track';
+import {
+    getPilotCommand,
+    getStepLabel,
+    MODES,
+    PILOT_DIAL_CSS,
+    PILOT_STEPS,
+    PilotDial,
+    type PilotValues,
+} from './pilotDial';
+import { PlanCard, PlannedRoute } from './PlannedRoute';
+import { MAX_WAYPOINTS, type PlanPoint, type PlanProblem, RoutePlan } from './routePlan';
+import { findOnTrack, loadRecordedTrack, loadTrack, thinTrack, type TrackPoint } from './track';
+import { makeTrack, type SpeedTrack, TrackLegend, TrackLine } from './TrackLine';
+import { findVisionStates, type Photo, selectVisionStates, type VisionBoat, VisionBoats } from './vision';
 import {
     addSample,
     DEFAULT_CLOSE_HAULED,
@@ -103,6 +122,10 @@ const DEPTH_WINDOW_MS = 10 * 60_000;
 const UNDER_KEEL = 1;
 /** So long it says that something was copied */
 const COPIED_MS = 2500;
+/** Boats without AIS nearer to each other than this (px) are one on the chart */
+const SEEN_GAP = 7;
+/** So many rows of the data of a ship are short enough for a picture beside them: COG to TCPA */
+const PHOTO_ROWS = 5;
 /** What is written on the color of the wind */
 const WIND_INK = '#0A1B30';
 /** Ships slower than this (kn) lie in a harbor or at anchor: no vector, no collision warning */
@@ -111,6 +134,8 @@ const MIN_SPEED = 0.5;
 const HIT_RADIUS = 24;
 /** A finger that moves less than this (px) taps */
 const TAP_TOLERANCE = 8;
+/** A chart that is moved so that the boat is closer than this (px) to the middle follows the boat again */
+const FOLLOW_RADIUS = 24;
 /** At most so many ships show their name, besides the selected and the dangerous ones */
 const MAX_LABELS = 40;
 /** Size of the names of the ships, px */
@@ -119,6 +144,12 @@ const NAME_SIZE = 12;
 const MAX_HISTORY = 10_000;
 /** Points of the track that are drawn */
 const MAX_TRACK = 2000;
+/** What one can choose for the track, hours */
+const TRACK_HOURS = [4, 24, 168, 720];
+/** So near to the track (px) a tap shows when the boat was there */
+const TRACK_RADIUS = 10;
+/** And so near to the planned route it is meant */
+const ROUTE_RADIUS = 14;
 /** The most urgent warnings are written out, the others counted */
 const MAX_WARNINGS = 2;
 /** What an arrow key moves the chart by, px */
@@ -130,9 +161,13 @@ const BOAT_SIZE = 1.6;
 const BOAT_PATH = 'M 0 -22 C 8 -12 10 0 9 15 Q 0 19 -9 15 C -10 0 -8 -12 0 -22 Z';
 
 type PlotterWord = WordKey | ChartWordKey;
-type LayerName = 'depths' | 'seamarks' | 'ais' | 'route' | 'track' | 'wind' | 'rings';
+type LayerName = 'depths' | 'seamarks' | 'ais' | 'seen' | 'route' | 'track' | 'wind' | 'rings';
 type MapName = 'chart' | 'street' | 'satellite';
 type DialName = 'wind' | 'autopilot';
+/** The autopilot has to report a mode within this time after it was asked for it */
+const MODE_TIMEOUT_MS = 5_000;
+/** The chart says so long that it did not */
+const MODE_FAILED_MS = 10_000;
 /** The position of the boat or the one that was tapped on the chart */
 type CopySource = 'boat' | 'point';
 
@@ -140,6 +175,7 @@ const LAYER_WORDS: [LayerName, PlotterWord][] = [
     ['depths', 'depths'],
     ['seamarks', 'seamarks'],
     ['ais', 'aisTargets'],
+    ['seen', 'boatsWithoutAis'],
     ['route', 'route'],
     ['track', 'track'],
     ['wind', 'wind'],
@@ -153,8 +189,10 @@ interface Waypoint extends Point {
 
 type Selection =
     | { kind: 'ship'; mmsi: string }
-    /** The depth of the chart: undefined while it is asked for */
-    | ({ kind: 'point'; depth?: number | null } & Point);
+    /** A boat without AIS that marine-vision sees */
+    | { kind: 'seen'; key: string }
+    /** The depth of the chart: undefined while it is asked for; `passed`: the boat was here */
+    | ({ kind: 'point'; depth?: number | null; passed?: TrackPoint } & Point);
 
 /** The values of the boat that can be substitutes */
 type BoatValue = 'pos' | 'heading' | 'cog' | 'sog' | 'stw' | 'depth' | 'tws' | 'aws' | 'twd';
@@ -230,6 +268,19 @@ interface Navigation {
     minutes: number | null;
 }
 
+/** How far a place is from a line, px */
+function getLineDistance(at: Pixel, line: Pixel[]): number {
+    let nearest = Infinity;
+    for (let i = 1; i < line.length; i++) {
+        const [a, b] = [line[i - 1], line[i]];
+        const [dx, dy] = [b.x - a.x, b.y - a.y];
+        const length = dx * dx + dy * dy;
+        const t = length ? Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.y - a.y) * dy) / length)) : 0;
+        nearest = Math.min(nearest, Math.hypot(a.x + t * dx - at.x, a.y + t * dy - at.y));
+    }
+    return nearest;
+}
+
 function Icon({ path }: { path: string }): JSX.Element {
     return (
         <svg
@@ -273,6 +324,15 @@ function DistanceCell(props: { name: string; nm: number | null; comma: boolean; 
     );
 }
 
+/** The time of day; with the date if it is not today */
+function formatTime(time: number): string {
+    const date = new Date(time);
+    const clock = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    return date.toDateString() === new Date().toDateString()
+        ? clock
+        : `${date.toLocaleDateString([], { day: '2-digit', month: '2-digit' })} ${clock}`;
+}
+
 let uidCounter = 0;
 
 class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
@@ -286,6 +346,15 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
     #aisIds: string[] = [];
 
     #aisInstance = '';
+
+    /** The boats marine-vision sees with its camera, and their pictures */
+    readonly #vision = new VisionBoats();
+
+    /** The states of all instances of marine-vision */
+    #foundVision: string[] = [];
+
+    /** The picture in the card is large */
+    #isPhotoLarge = false;
 
     /** For which socket and instance the AIS states were looked for */
     #discoveredSocket: unknown = null;
@@ -318,6 +387,14 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
 
     #dial: DialName | null = null;
 
+    /** The mode the autopilot reported last. A command in the state, which it did not confirm yet, is no mode */
+    #mode: number | null = null;
+
+    /** The mode it was asked for, until it reports it; `isLate`: it did not */
+    #modeRequest: { mode: number; isLate: boolean } | null = null;
+
+    #modeTimer: ReturnType<typeof setTimeout> | undefined;
+
     #map: MapName | null = null;
 
     readonly #layers: Partial<Record<LayerName, boolean>> = {};
@@ -333,6 +410,8 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
 
     /** The ships as they were drawn last */
     #drawnShips: { mmsi: string; at: Pixel }[] = [];
+    /** And the boats without AIS */
+    #drawnSeen: { key: string; at: Pixel }[] = [];
     /** Where the names of the ships stand (index of LABEL_PLACES), so that they do not jump from drawing to drawing */
     #labelPlaces = new Map<string, number>();
 
@@ -341,6 +420,34 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
     #trackOf = '';
 
     #trackLoaded = '';
+
+    /** Chosen in the menu, hours; null: as in the settings */
+    #trackHours: number | null = null;
+
+    /** The route the user plans */
+    readonly #plan = new RoutePlan(json => {
+        this.setState(`${this.settings.instance}.route.waypoints`, json).catch(() => {
+            // the user may not write states: the waypoints of the adapter come back
+        });
+    });
+
+    /** A tap on the chart sets a waypoint */
+    #isPlanning = false;
+
+    /** The waypoint that was tapped */
+    #planned: number | null = null;
+
+    /** What the finger holds: a waypoint, or the line in front of this one, where a new one comes */
+    #grabbed: { index: number; isNew: boolean } | null = null;
+
+    /** The next of the problems of the route to show */
+    #shownProblem = 0;
+
+    /** The routes of a GPX file, one of which the user chooses */
+    #gpxChoice: GpxRoute[] | null = null;
+
+    /** Why a route did not go into the planner */
+    #planNote: string | null = null;
 
     #depths: { ts: number; depth: number }[] = [];
 
@@ -386,6 +493,8 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         }
         clearTimeout(this.#copiedTimer);
         this.#copied = null;
+        clearTimeout(this.#modeTimer);
+        this.#modeRequest = null;
         cancelAnimationFrame(this.#frame);
         this.#frame = 0;
         this.#pointers.clear();
@@ -435,6 +544,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                 'windData.windSpeedTrue',
                 'windData.windDirectionTrue',
                 'rudder.position',
+                'autoPilot.available',
                 'autoPilot.state',
                 'autoPilot.heading',
                 'autoPilot.windAngle',
@@ -444,29 +554,57 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                 'crossTrackError.xte',
                 'navigationRouteWpInformation.routeName',
                 'navigationRouteWpInformation.list',
+                'route.waypoints',
+                'route.path',
+                'route.status',
+                'track.recording',
             ].map(name => `${instance}.${name}`),
             ...(this.#aisInstance === instance ? this.#aisIds : []),
+            ...this.#visionIds,
         ];
     }
 
-    /** Looks for the AIS states below the channels of the adapter */
+    /** The settings of the instance; empty if they are not there or may not be read */
+    get #native(): { updateAtLeastEveryMs?: unknown; visionInstance?: unknown } {
+        return this.objects[`system.adapter.${this.settings.instance}`]?.native || {};
+    }
+
+    /** The states of the instances of marine-vision that are chosen in the settings of nmea */
+    get #visionIds(): string[] {
+        return selectVisionStates(this.#foundVision, this.#native.visionInstance);
+    }
+
+    /**
+     * Looks for the AIS states below the channels of the adapter, and for marine-vision. Each on its own: the AIS
+     * targets do not wait for marine-vision, which may not be there at all.
+     */
     async #discover(): Promise<void> {
         const socket = this.socket;
         const instance = this.settings.instance;
         if (!socket || !instance) {
             return;
         }
-        const ids = await findAisStates(socket, instance, [...AIS_GROUPS, ...AIS_DETAIL_GROUPS]);
-        if (socket !== this.socket || instance !== this.settings.instance) {
-            return;
-        }
-        if (instance !== this.#aisInstance || ids.join() !== this.#aisIds.join()) {
-            this.#aisIds = ids;
-            this.#aisInstance = instance;
-            // the base class asks `getStateIds()` again when the settings are set
+        const isCurrent = (): boolean => socket === this.socket && instance === this.settings.instance;
+        // the base class asks `getStateIds()` again when the settings are set
+        const subscribe = (): void => {
             const settings = this.settings;
             this.settings = settings;
-        }
+        };
+        await Promise.all([
+            findAisStates(socket, instance, [...AIS_GROUPS, ...AIS_DETAIL_GROUPS]).then(ids => {
+                if (isCurrent() && (instance !== this.#aisInstance || ids.join() !== this.#aisIds.join())) {
+                    this.#aisIds = ids;
+                    this.#aisInstance = instance;
+                    subscribe();
+                }
+            }),
+            findVisionStates(socket).then(ids => {
+                if (isCurrent() && ids.join() !== this.#foundVision.join()) {
+                    this.#foundVision = ids;
+                    subscribe();
+                }
+            }),
+        ]);
     }
 
     /** Draws with the next frame, not in the rhythm of the bus: a finger moves the chart */
@@ -530,8 +668,9 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
     /** The clock of ioBroker: a tablet on board may be minutes off, and every value would look too old */
     #updateClock(): void {
         const local = Date.now();
-        for (const state of Object.values(this.states)) {
-            if (state && state.ts > this.#newest) {
+        for (const [id, state] of Object.entries(this.states)) {
+            // marine-vision may run on another host, with another clock
+            if (state && state.ts > this.#newest && !this.#foundVision.includes(id)) {
                 // it was written just now, or not long before the element was opened
                 this.#newest = state.ts;
                 this.#clockOffset = local - state.ts;
@@ -541,8 +680,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
     }
 
     get #staleMs(): number {
-        const adapter = this.objects[`system.adapter.${this.settings.instance}`];
-        const every = Number((adapter?.native as { updateAtLeastEveryMs?: unknown } | undefined)?.updateAtLeastEveryMs);
+        const every = Number(this.#native.updateAtLeastEveryMs);
         return Math.max(MIN_STALE_MS, Number.isFinite(every) ? every * 1.5 : 0);
     }
 
@@ -627,8 +765,18 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
     #getPilot(boat: Boat): PilotValues {
         const get = (name: string): number | null =>
             this.#isSilent ? null : this.num(`${this.settings.instance}.autoPilot.${name}`);
+        const state = this.states[`${this.settings.instance}.autoPilot.state`];
+        if (!state || state.ack) {
+            this.#mode = get('state');
+        } else if (this.#isSilent) {
+            this.#mode = null;
+        }
+        if (this.#modeRequest?.mode === this.#mode) {
+            clearTimeout(this.#modeTimer);
+            this.#modeRequest = null;
+        }
         return {
-            mode: get('state'),
+            mode: this.#mode,
             locked: get('heading'),
             windAngle: get('windAngle'),
             heading: boat.heading,
@@ -637,6 +785,19 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             stw: boat.stw,
             sog: boat.sog,
         };
+    }
+
+    /**
+     * There is an autopilot and it is switched on. While the bus is silent nobody can steer with it; only one that was
+     * steering before stays: it goes on, and the crew looks for it.
+     */
+    get #hasPilot(): boolean {
+        const { instance } = this.settings;
+        const mode = this.num(`${instance}.autoPilot.state`);
+        if (mode === null || this.states[`${instance}.autoPilot.available`]?.val === false) {
+            return false;
+        }
+        return !this.#isSilent || mode > 0;
     }
 
     #updateWind(boat: Boat): void {
@@ -660,43 +821,88 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         }
     }
 
-    /** The track: from the default history instance, if it logs the position, and since the element is shown */
+    get #trackMs(): number {
+        return (this.#trackHours ?? this.settings.trackHours ?? DEFAULTS.trackHours) * 3_600_000;
+    }
+
+    /** The adapter records the track, or could: an older one does not know the state */
+    get #recording(): boolean | null {
+        const state = this.states[`${this.settings.instance}.track.recording`];
+        return state && state.val !== null ? !!state.val : null;
+    }
+
+    /**
+     * The track: what the adapter recorded, before that the default history instance, if it logs the position, and
+     * the way since the element is shown
+     */
     #updateTrack(boat: Boat): void {
         const instance = this.settings.instance || '';
         if (this.#trackOf !== instance) {
             this.#trackOf = instance;
             this.#track = [];
         }
-        const windowMs = (this.settings.trackHours ?? DEFAULTS.trackHours) * 3_600_000;
         if (boat.pos) {
             const last = this.#track[this.#track.length - 1];
             // a boat in the harbor makes no track
             if (!last || haversine(last.lat, last.lon, boat.pos.lat, boat.pos.lon) >= 5) {
-                this.#track.push({ lat: boat.pos.lat, lon: boat.pos.lon, ts: this.#now });
+                this.#track.push({ lat: boat.pos.lat, lon: boat.pos.lon, ts: this.#now, sog: boat.sog });
                 if (this.#track.length > 2 * MAX_TRACK) {
                     this.#track = thinTrack(this.#track, MAX_TRACK);
                 }
             }
         }
+        const windowMs = this.#trackMs;
         const start = this.#now - windowMs;
         if (this.#track.length && this.#track[0].ts < start) {
             this.#track = this.#track.filter(p => p.ts >= start);
         }
         const history = this.defaultHistory;
-        const latId = `${instance}.gnssPositionData.latitude`;
-        const lonId = `${instance}.gnssPositionData.longitude`;
-        const key = `${instance}|${history}|${windowMs}`;
-        if (windowMs && history && this.objects[latId] && this.objects[lonId] && this.#trackLoaded !== key) {
+        const hasHistory =
+            !!history &&
+            !!this.objects[`${instance}.gnssPositionData.latitude`] &&
+            !!this.objects[`${instance}.gnssPositionData.longitude`];
+        const isRecorded = this.#recording !== null;
+        const key = [instance, isRecorded, hasHistory ? history : '', windowMs].join('|');
+        if (windowMs && (isRecorded || hasHistory) && this.#trackLoaded !== key) {
             this.#trackLoaded = key;
-            void loadTrack(this.socket, history, this.objects, latId, lonId, windowMs, MAX_HISTORY).then(points => {
-                if (points?.length && this.#trackLoaded === key) {
-                    const first = this.#track[0]?.ts ?? Infinity;
-                    const older = points.filter(p => p.ts < first && (p.lat || p.lon));
-                    this.#track = [...thinTrack(older, MAX_TRACK), ...this.#track];
+            void this.#loadTrack(isRecorded, hasHistory ? history : '', windowMs).then(points => {
+                if (points.length && this.#trackLoaded === key) {
+                    const first = this.#track.find(p => p.ts > points[points.length - 1].ts)?.ts ?? Infinity;
+                    this.#track = [...points, ...this.#track.filter(p => p.ts >= first)];
                     this.#draw();
                 }
             });
         }
+    }
+
+    async #loadTrack(isRecorded: boolean, history: string, windowMs: number): Promise<TrackPoint[]> {
+        const { instance } = this.settings;
+        // on the clock of ioBroker
+        const end = this.#now;
+        const recorded =
+            (isRecorded &&
+                (await loadRecordedTrack(this.socket, instance || '', end - windowMs, end + 60_000, MAX_TRACK))) ||
+            [];
+        const latId = `${instance}.gnssPositionData.latitude`;
+        const lonId = `${instance}.gnssPositionData.longitude`;
+        const older = history
+            ? await loadTrack(this.socket, history, this.objects, latId, lonId, windowMs, MAX_HISTORY)
+            : null;
+        const first = recorded[0]?.ts ?? Infinity;
+        return [...thinTrack(older?.filter(p => p.ts < first && (p.lat || p.lon)) || [], MAX_TRACK), ...recorded];
+    }
+
+    #updatePlan(): void {
+        const value = (name: string): unknown => this.states[`${this.settings.instance}.route.${name}`]?.val;
+        this.#plan.update(value('waypoints'), value('path'), value('status'));
+        if (this.#planned !== null && this.#planned >= this.#plan.waypoints.length) {
+            this.#planned = null;
+        }
+    }
+
+    /** The adapter plans routes: an older one does not know the state */
+    get #canPlan(): boolean {
+        return typeof this.states[`${this.settings.instance}.route.waypoints`]?.val === 'string';
     }
 
     get #routeName(): string {
@@ -825,6 +1031,14 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         );
     }
 
+    /** The boats without AIS, the ones the camera sees at the moment first */
+    #getSeen(ships: Ship[]): VisionBoat[] {
+        const staleMs = (this.settings.staleMinutes || DEFAULTS.staleMinutes) * 60_000;
+        this.#vision.update(this.#visionIds, this.states, this.#now, staleMs);
+        const shown = new Set(ships.map(({ target }) => target.mmsi));
+        return this.#vision.getEstimated(mmsi => shown.has(mmsi)).sort((a, b) => b.seen - a.seen);
+    }
+
     #getShipName(target: AisTarget): string {
         return this.#ais.details.get(target.mmsi)?.name || target.name || target.mmsi;
     }
@@ -841,6 +1055,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             depths: settings.showDepths ?? true,
             seamarks: settings.showSeamarks ?? true,
             ais: settings.showAis ?? true,
+            seen: true,
             route: true,
             track: true,
             wind: settings.showWind ?? true,
@@ -894,10 +1109,24 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         }
     }
 
+    /** The chart was moved and the boat is in the middle again: from now on the chart follows it */
+    #followIfCentered(): void {
+        const view = this.#view;
+        const pos = view && this.#center ? this.#getBoat().pos : null;
+        if (view && pos) {
+            const at = view.toScreen(pos);
+            if (Math.hypot(at.x - view.cx, at.y - view.cy) < FOLLOW_RADIUS) {
+                this.#center = null;
+                this.#draw();
+            }
+        }
+    }
+
     readonly #onWheel = (e: WheelEvent): void => {
         if (!this.editMode) {
             e.preventDefault();
             this.#zoom(2 ** (Math.max(-100, Math.min(100, e.deltaY)) / 250), this.#toPixel(e));
+            this.#followIfCentered();
         }
     };
 
@@ -909,6 +1138,9 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         const at = this.#toPixel(e);
         this.#pointers.set(e.pointerId, at);
         this.#gesture = { start: at, moved: this.#pointers.size > 1 };
+        // two fingers move the chart, not a waypoint
+        this.#plan.cancelDrag();
+        this.#grabbed = this.#isPlanning && this.#pointers.size === 1 ? this.#findPlanned(at) : null;
         if (this.#menuOpen) {
             // this tap only closes the menu
             this.#menuOpen = false;
@@ -936,6 +1168,16 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             if (before > 10 && after > 10) {
                 this.#zoom(before / after, { x: (at.x + other.x) / 2, y: (at.y + other.y) / 2 });
             }
+        } else if (this.#grabbed && this.#view) {
+            const { index, isNew } = this.#grabbed;
+            const point = this.#view.toEarth(at);
+            const waypoints = isNew
+                ? this.#plan.insert(index, point)
+                : this.#plan.waypoints.map((waypoint, i) => (i === index ? { ...waypoint, ...point } : waypoint));
+            this.#grabbed.isNew = false;
+            this.#planned = index;
+            this.#plan.drag(waypoints);
+            this.#draw();
         } else {
             this.#pan(at.x - last.x, at.y - last.y);
         }
@@ -947,13 +1189,160 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             return;
         }
         const gesture = this.#gesture;
+        const grabbed = this.#grabbed;
         this.#gesture = null;
-        if (known && gesture && !gesture.moved && e.type === 'pointerup') {
+        this.#grabbed = null;
+        if (e.type !== 'pointerup') {
+            this.#plan.cancelDrag();
+            this.#draw();
+        } else if (known && gesture?.moved) {
+            this.#plan.drop();
+            if (!grabbed) {
+                this.#followIfCentered();
+            }
+        } else if (known && gesture) {
             this.#tap(gesture.start);
         }
     };
 
+    /** What of the planned route is below the finger */
+    #findPlanned(at: Pixel): { index: number; isNew: boolean } | null {
+        const view = this.#view;
+        if (!view) {
+            return null;
+        }
+        const { waypoints, legs } = this.#plan;
+        let distance = HIT_RADIUS;
+        let index = -1;
+        waypoints.forEach((waypoint, i) => {
+            const p = view.toScreen(waypoint);
+            const d = Math.hypot(p.x - at.x, p.y - at.y);
+            if (d < distance) {
+                distance = d;
+                index = i;
+            }
+        });
+        if (index >= 0) {
+            return { index, isNew: false };
+        }
+        index = legs.findIndex(leg => getLineDistance(at, leg.points.map(view.toScreen)) < ROUTE_RADIUS);
+        return index < 0 ? null : { index: index + 1, isNew: true };
+    }
+
+    /** A tap while a route is planned: selects a waypoint, or sets another one */
+    #tapPlan(at: Pixel): void {
+        const view = this.#view;
+        if (!view) {
+            return;
+        }
+        const hit = this.#findPlanned(at);
+        if (hit && !hit.isNew) {
+            this.#planned = this.#planned === hit.index ? null : hit.index;
+        } else {
+            const point: PlanPoint = view.toEarth(at);
+            let waypoints: PlanPoint[];
+            if (hit) {
+                waypoints = this.#plan.insert(hit.index, point);
+            } else {
+                // the route begins at the boat
+                const pos = this.#plan.waypoints.length ? null : this.#getBoat().pos;
+                const start = pos ? [{ lat: pos.lat, lon: pos.lon }] : this.#plan.waypoints;
+                waypoints = [...start, point];
+            }
+            this.#planned = null;
+            this.#plan.change(waypoints);
+        }
+        this.#draw();
+    }
+
+    #setPlanning(isPlanning: boolean): void {
+        this.#isPlanning = isPlanning;
+        this.#planned = null;
+        this.#gpxChoice = null;
+        this.#planNote = null;
+        this.#menuOpen = false;
+        this.#selection = null;
+        if (isPlanning) {
+            this.#layers.route = true;
+        }
+        this.#draw();
+    }
+
+    /** Shows the parts of the route that are not good, one after the other */
+    readonly #onShowProblem = (problems: PlanProblem[]): void => {
+        const { points } = problems[this.#shownProblem++ % problems.length];
+        const [first, last] = [points[0], points[points.length - 1]];
+        this.#center = { lat: (first.lat + last.lat) / 2, lon: (first.lon + last.lon) / 2 };
+        this.#range = Math.max(0.3, haversine(first.lat, first.lon, last.lat, last.lon) / M_PER_NM);
+        this.#draw();
+    };
+
+    /** The whole route on the chart */
+    #showPoints(points: Point[]): void {
+        const lats = points.map(p => p.lat);
+        const lons = points.map(p => p.lon);
+        const [south, north, west, east] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+        this.#center = { lat: (south + north) / 2, lon: (west + east) / 2 };
+        // the card covers a part of the chart
+        this.#range = Math.max(0.3, (haversine(south, west, north, east) / M_PER_NM / 2) * 1.25);
+    }
+
+    /** A route of the plotter or of a file goes into the planner, with straight legs as it was planned there */
+    #usePoints(points: PlanPoint[]): void {
+        this.#gpxChoice = null;
+        this.#planNote = null;
+        if (points.length > MAX_WAYPOINTS) {
+            this.#planNote = this.word('tooManyPoints').replace('{n}', String(MAX_WAYPOINTS));
+        } else {
+            this.#planned = null;
+            this.#plan.change(
+                points.map(({ lat, lon, name }, i) => ({
+                    lat,
+                    lon,
+                    ...(name ? { name } : undefined),
+                    ...(i ? { direct: true } : undefined),
+                })),
+            );
+            this.#showPoints(points);
+        }
+        this.#draw();
+    }
+
+    readonly #onOpenGpx = (text: string): void => {
+        const routes = readGpx(text);
+        if (routes.length === 1) {
+            this.#usePoints(routes[0].points);
+            return;
+        }
+        this.#gpxChoice = routes.length ? routes : null;
+        this.#planNote = routes.length ? null : this.word('gpxNoRoute');
+        this.#draw();
+    };
+
+    /** The planned route as a file for the memory card of a chart plotter */
+    readonly #onSaveGpx = (): void => {
+        const now = new Date();
+        const pad = (n: number): string => String(n).padStart(2, '0');
+        const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        // short: a chart plotter takes only some letters
+        const name = `Route ${pad(now.getDate())}.${pad(now.getMonth() + 1)} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        const gpx = writeGpx(name, getRoutePoints(this.#plan.waypoints, this.#plan.legs), now);
+        const url = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `route-${day}-${pad(now.getHours())}${pad(now.getMinutes())}.gpx`;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    };
+
     #tap(at: Pixel): void {
+        if (this.#isPlanning) {
+            this.#tapPlan(at);
+            return;
+        }
         let nearest = '';
         let distance = HIT_RADIUS;
         for (const ship of this.#drawnShips) {
@@ -963,12 +1352,27 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                 distance = d;
             }
         }
-        if (nearest) {
+        let seen = '';
+        for (const boat of this.#drawnSeen) {
+            const d = Math.hypot(boat.at.x - at.x, boat.at.y - at.y);
+            if (d < distance) {
+                seen = boat.key;
+                distance = d;
+            }
+        }
+        this.#isPhotoLarge = false;
+        if (seen) {
+            this.#selection = { kind: 'seen', key: seen };
+        } else if (nearest) {
             this.#selection = { kind: 'ship', mmsi: nearest };
         } else if (this.#selection) {
             this.#selection = null;
         } else if (this.#view) {
-            const point = this.#view.toEarth(at);
+            const passed = this.#isLayerOn('track')
+                ? findOnTrack(this.#track, this.#view.toScreen, at, TRACK_RADIUS)
+                : null;
+            const { lat, lon } = passed || this.#view.toEarth(at);
+            const point = { lat, lon, ...(passed ? { passed } : undefined) };
             const selection: Selection = { kind: 'point', ...point };
             this.#selection = selection;
             const show = (depth: number | null): void => {
@@ -1004,7 +1408,17 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             case '-':
                 this.#zoom(2);
                 break;
+            case 'Delete':
+                if (!this.#isPlanning || this.#planned === null) {
+                    return;
+                }
+                this.#onDeletePlanned();
+                break;
             case 'Escape':
+                if (this.#planned === null) {
+                    this.#isPlanning = false;
+                }
+                this.#planned = null;
                 this.#selection = null;
                 this.#menuOpen = false;
                 this.#draw();
@@ -1012,7 +1426,18 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             default:
                 return;
         }
+        if (e.key.startsWith('Arrow')) {
+            this.#followIfCentered();
+        }
         e.preventDefault();
+    };
+
+    /** The selected waypoint or all of them */
+    readonly #onDeletePlanned = (): void => {
+        const planned = this.#planned;
+        this.#planned = null;
+        this.#plan.change(planned === null ? [] : this.#plan.waypoints.filter((_waypoint, i) => i !== planned));
+        this.#draw();
     };
 
     readonly #onFullscreen = (): void => {
@@ -1131,31 +1556,18 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         );
     }
 
-    #renderTrack(view: ChartView, boat: Boat, colors: ChartColors): JSX.Element | null {
-        if (!this.#isLayerOn('track')) {
+    #makeTrack(view: ChartView, boat: Boat): SpeedTrack | null {
+        if (!this.#trackMs || !this.#isLayerOn('track')) {
             return null;
         }
-        const points: Pixel[] = [];
-        for (const p of boat.pos ? [...this.#track, boat.pos] : this.#track) {
-            const at = view.toScreen(p);
-            const last = points[points.length - 1];
-            // hours of positions, but only so many as one can see
-            if (!last || Math.hypot(at.x - last.x, at.y - last.y) >= 2) {
-                points.push(at);
-            }
-        }
-        return points.length < 2 ? null : (
-            <polyline
-                points={polyline(points)}
-                fill="none"
-                stroke={colors.track}
-                strokeOpacity={0.8}
-                strokeWidth={2.5}
-                strokeDasharray="0.1 5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-            />
+        const last = this.#track[this.#track.length - 1];
+        const track = makeTrack(
+            view,
+            boat.pos && last && this.#now > last.ts
+                ? [...this.#track, { ...boat.pos, ts: this.#now, sog: boat.sog ?? last.sog }]
+                : this.#track,
         );
+        return track.lines.length || track.gaps.length ? track : null;
     }
 
     #renderRoute(view: ChartView, boat: Boat, nav: Navigation | null, colors: ChartColors): JSX.Element | null {
@@ -1260,6 +1672,74 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             }
         });
         return this.#labelPlaces;
+    }
+
+    /**
+     * The boats without AIS where the camera of marine-vision sees them: rings, their type and heading are unknown.
+     * An open ring: the distance is uncertain. The selected one shows between which distances it lies.
+     */
+    #renderSeen(view: ChartView, boats: VisionBoat[], colors: ChartColors): JSX.Element | null {
+        this.#drawnSeen = [];
+        if (!this.#isLayerOn('seen')) {
+            return null;
+        }
+        const selected = this.#selection?.kind === 'seen' ? this.#selection.key : '';
+        const drawn: JSX.Element[] = [];
+        for (const boat of [...boats].sort((a, b) => Number(b.key === selected) - Number(a.key === selected))) {
+            const at = view.toScreen(boat);
+            if (
+                at.x < -10 ||
+                at.y < -10 ||
+                at.x > view.w + 10 ||
+                at.y > view.h + 10 ||
+                this.#drawnSeen.some(other => Math.hypot(other.at.x - at.x, other.at.y - at.y) < SEEN_GAP)
+            ) {
+                continue;
+            }
+            this.#drawnSeen.push({ key: boat.key, at });
+            let limits: JSX.Element | null = null;
+            if (boat.key === selected && boat.bearing !== null && boat.distance !== null && boat.min !== null) {
+                const from = view.toScreen(movePoint(boat.lat, boat.lon, boat.bearing, boat.min - boat.distance));
+                const max = boat.max ?? boat.distance;
+                const to = view.toScreen(movePoint(boat.lat, boat.lon, boat.bearing, max - boat.distance));
+                limits = (
+                    <line
+                        x1={from.x}
+                        y1={from.y}
+                        x2={to.x}
+                        y2={to.y}
+                        stroke={colors.seen}
+                        strokeWidth={3}
+                        strokeLinecap="round"
+                    />
+                );
+            }
+            drawn.push(
+                <g key={boat.key}>
+                    {limits}
+                    <circle
+                        cx={at.x}
+                        cy={at.y}
+                        r={6}
+                        fill={boat.certain ? colors.seen : colors.halo}
+                        stroke={boat.certain ? colors.halo : colors.seen}
+                        strokeWidth={boat.certain ? 1.5 : 2.5}
+                    />
+                    {boat.key === selected ? (
+                        <circle
+                            cx={at.x}
+                            cy={at.y}
+                            r={16}
+                            fill="none"
+                            stroke={colors.ink}
+                            strokeWidth={2.5}
+                        />
+                    ) : null}
+                </g>,
+            );
+        }
+        // the selected one on top
+        return <g>{drawn.reverse()}</g>;
     }
 
     /** The ships, and between them the drop of the wind: it never covers one that comes too close */
@@ -1371,7 +1851,10 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         );
     }
 
-    /** The true wind at the boat: a drop on the side the wind comes from, its tip points at the boat, in it the TWS */
+    /**
+     * The true wind at the boat: a drop on the side the wind comes from, its tip points at the boat, in it the TWS.
+     * It turns smoothly to a new direction of the wind (`.wind-turn`), but at once with the chart.
+     */
     #renderWindDrop(view: ChartView, boat: Boat, colors: ChartColors): { drop: JSX.Element; covers: Box[] } | null {
         if (!boat.pos || boat.twd === null || !this.#isLayerOn('wind')) {
             return null;
@@ -1386,6 +1869,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         const middle = polar(at.x, at.y, center * scale, from);
         const neck = polar(at.x, at.y, (center - radius * 1.4) * scale, from);
         const isSubstitute = boat.substitutes.has('tws');
+        const turn = this.#unwrapper.get('wind', boat.twd);
         const drop = (
             <g
                 className="wind-drop"
@@ -1414,46 +1898,60 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                         />
                     </linearGradient>
                 </defs>
-                <g
-                    opacity={0.7}
-                    strokeLinejoin="round"
-                    transform={`translate(${at.x} ${at.y}) rotate(${from}) scale(${scale})`}
-                >
-                    <path
-                        d={path}
-                        fill="none"
-                        stroke={colors.halo}
-                        strokeWidth={4}
-                    />
-                    <path
-                        d={path}
-                        fill={`url(#wind-drop) ${WIND}`}
-                        stroke={WIND_INK}
-                        strokeWidth={1.4}
-                    />
-                </g>
-                {boat.tws === null ? null : (
-                    <text
-                        className="wind-speed"
-                        transform={`translate(${middle.x} ${middle.y}) scale(${scale})`}
-                        y={isSubstitute ? 11 : 6}
-                        fill={WIND_INK}
-                        fontSize={17}
-                        fontWeight={700}
-                        textAnchor="middle"
+                <g transform={`translate(${at.x} ${at.y}) rotate(${view.rotation}) scale(${scale})`}>
+                    <g
+                        className="wind-turn"
+                        style={{ transform: `rotate(${turn}deg)` }}
                     >
-                        {formatNum(boat.tws, 1, this.isFloatComma)}
-                        {isSubstitute ? (
-                            <tspan
-                                x={0}
-                                y={-3}
-                                fontSize={16}
-                            >
-                                ≈
-                            </tspan>
-                        ) : null}
-                    </text>
-                )}
+                        <g
+                            opacity={0.7}
+                            strokeLinejoin="round"
+                        >
+                            <path
+                                d={path}
+                                fill="none"
+                                stroke={colors.halo}
+                                strokeWidth={4}
+                            />
+                            <path
+                                d={path}
+                                fill={`url(#wind-drop) ${WIND}`}
+                                stroke={WIND_INK}
+                                strokeWidth={1.4}
+                            />
+                        </g>
+                        {boat.tws === null ? null : (
+                            <g transform={`translate(0 ${-center})`}>
+                                {/* turns back at the same pace: the number stays upright */}
+                                <g
+                                    className="wind-turn"
+                                    style={{ transform: `rotate(${-turn}deg)` }}
+                                >
+                                    <text
+                                        className="wind-speed"
+                                        transform={`rotate(${-view.rotation})`}
+                                        y={isSubstitute ? 11 : 6}
+                                        fill={WIND_INK}
+                                        fontSize={17}
+                                        fontWeight={700}
+                                        textAnchor="middle"
+                                    >
+                                        {formatNum(boat.tws, 1, this.isFloatComma)}
+                                        {isSubstitute ? (
+                                            <tspan
+                                                x={0}
+                                                y={-3}
+                                                fontSize={16}
+                                            >
+                                                ≈
+                                            </tspan>
+                                        ) : null}
+                                    </text>
+                                </g>
+                            </g>
+                        )}
+                    </g>
+                </g>
             </g>
         );
         // nothing else is written on it
@@ -1570,8 +2068,8 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                 </g>
             );
         }
-        const ship = selection && ships.find(s => s.target.mmsi === selection.mmsi);
-        const tcpa = ship?.approach?.tcpa;
+        const ship = selection?.kind === 'ship' && ships.find(s => s.target.mmsi === selection.mmsi);
+        const tcpa = ship ? ship.approach?.tcpa : null;
         if (!ship || !tcpa || !boat.pos) {
             return null;
         }
@@ -1656,13 +2154,16 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                         </text>
                     </g>
                     {boat.twd === null ? null : (
-                        <path
-                            d="M 0 24 L -9 4 L -3 6 L -3 -24 L 3 -24 L 3 6 L 9 4 Z"
-                            fill={WIND}
-                            stroke="#0B1218"
-                            strokeWidth={1.5}
-                            transform={`rotate(${boat.twd + view.rotation})`}
-                        />
+                        <g transform={`rotate(${view.rotation})`}>
+                            <path
+                                className="wind-turn"
+                                style={{ transform: `rotate(${this.#unwrapper.get('wind', boat.twd)}deg)` }}
+                                d="M 0 24 L -9 4 L -3 6 L -3 -24 L 3 -24 L 3 6 L 9 4 Z"
+                                fill={WIND}
+                                stroke="#0B1218"
+                                strokeWidth={1.5}
+                            />
+                        </g>
                     )}
                 </svg>
             </button>
@@ -1701,9 +2202,39 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         return rows;
     }
 
-    #getPointRows(boat: Boat, point: Point & { depth?: number | null }): [string, string, boolean?][] {
+    #getSeenRows(boat: Boat, seen: VisionBoat): [string, string, boolean?][] {
         const comma = this.isFloatComma;
         const rows: [string, string, boolean?][] = [];
+        if (boat.pos) {
+            const distance = haversine(boat.pos.lat, boat.pos.lon, seen.lat, seen.lon) / M_PER_NM;
+            const bearing = bearingTo(boat.pos.lat, boat.pos.lon, seen.lat, seen.lon);
+            rows.push([this.word('bearing'), `${pad3(bearing)}°`]);
+            rows.push([this.word('distance'), `≈ ${formatDistance(distance, comma)}`]);
+        }
+        if (seen.min !== null) {
+            const min = formatDistance(seen.min / M_PER_NM, comma);
+            rows.push([
+                this.word('possible'),
+                seen.max === null ? `> ${min}` : `${min} … ${formatDistance(seen.max / M_PER_NM, comma)}`,
+            ]);
+        }
+        if (seen.seen) {
+            rows.push([this.word('lastSeen'), formatTime(seen.seen)]);
+        }
+        return rows;
+    }
+
+    #getPointRows(
+        boat: Boat,
+        point: Point & { depth?: number | null; passed?: TrackPoint },
+    ): [string, string, boolean?][] {
+        const comma = this.isFloatComma;
+        const rows: [string, string, boolean?][] = [];
+        const { passed } = point;
+        if (passed) {
+            rows.push([this.word('passed'), formatTime(passed.ts + this.#clockOffset)]);
+            rows.push([this.word('speed'), `${formatNum(passed.sog ?? null, 1, comma)} kn`]);
+        }
         if (this.#isLayerOn('depths')) {
             const { depth } = point;
             if (depth === undefined) {
@@ -1789,26 +2320,128 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         );
     }
 
-    #renderCard(boat: Boat, ships: Ship[]): JSX.Element | null {
+    /**
+     * The picture marine-vision took of a boat; a touch makes it larger or smaller
+     *
+     * @param photo the picture
+     * @param rows beside so many rows of the data; 0: over the whole width of the card
+     * @param first the first of these rows, from 1
+     */
+    #renderPhoto(photo: Photo, rows: number, first: number): JSX.Element {
+        const note = photo.approx ? this.word('placeOfAis') : '';
+        return (
+            <button
+                type="button"
+                className={rows ? 'photo beside' : 'photo'}
+                style={rows ? { gridRow: `${first} / span ${rows}` } : undefined}
+                title={note || this.word('enlarge')}
+                aria-label={this.word('enlarge')}
+                aria-expanded={this.#isPhotoLarge}
+                onClick={() => {
+                    this.#isPhotoLarge = !this.#isPhotoLarge;
+                    this.#draw();
+                }}
+            >
+                {photo.src ? (
+                    <img
+                        src={photo.src}
+                        alt=""
+                    />
+                ) : (
+                    '…'
+                )}
+                {rows ? (
+                    note && <span>≈</span>
+                ) : (
+                    <span>{[formatTime(photo.time), note].filter(Boolean).join(' · ')}</span>
+                )}
+            </button>
+        );
+    }
+
+    #renderCard(boat: Boat, ships: Ship[], seen: VisionBoat[], nav: Navigation | null): JSX.Element | null {
+        if (this.#isPlanning) {
+            const active = nav && nav.waypoints.length > 1 ? nav.waypoints : null;
+            return (
+                <PlanCard
+                    plan={this.#plan}
+                    selected={this.#planned}
+                    comma={this.isFloatComma}
+                    word={key => this.word(key)}
+                    onUndo={() => {
+                        this.#planned = null;
+                        this.#plan.undo();
+                        this.#draw();
+                    }}
+                    onReverse={() => {
+                        this.#planned = null;
+                        this.#plan.reverse();
+                        this.#draw();
+                    }}
+                    onDirect={index => {
+                        this.#plan.toggleDirect(index);
+                        this.#draw();
+                    }}
+                    onSelect={index => {
+                        this.#planned = index;
+                        const [from, to] = this.#plan.waypoints.slice(index - 1, index + 1);
+                        this.#onShowProblem([{ type: 'land', points: [from, to] }]);
+                    }}
+                    onDelete={this.#onDeletePlanned}
+                    onShow={this.#onShowProblem}
+                    active={active && { name: nav!.routeName, count: active.length }}
+                    onTakeActive={() => active && this.#usePoints(active)}
+                    onOpenGpx={this.#onOpenGpx}
+                    onSaveGpx={this.#onSaveGpx}
+                    choice={this.#gpxChoice}
+                    onChoose={route => {
+                        if (route) {
+                            this.#usePoints(route.points);
+                        } else {
+                            this.#gpxChoice = null;
+                            this.#draw();
+                        }
+                    }}
+                    note={this.#planNote}
+                    onClose={() => this.#setPlanning(false)}
+                />
+            );
+        }
         const selection = this.#selection;
         if (!selection) {
             return null;
         }
         let title: ReactNode;
         let rows: [string, string, boolean?][];
-        if (selection.kind === 'ship') {
+        let photo: Photo | null = null;
+        const getPhoto = (of: VisionBoat | undefined): Photo | null =>
+            of ? this.#vision.getPhoto(this.socket, of, () => this.#draw()) : null;
+        if (selection.kind === 'seen') {
+            const seenBoat = seen.find(({ key }) => key === selection.key);
+            if (!seenBoat) {
+                return null;
+            }
+            title = seenBoat.name || this.word('boatWithoutAis');
+            rows = this.#getSeenRows(boat, seenBoat);
+            photo = getPhoto(seenBoat);
+        } else if (selection.kind === 'ship') {
             const ship = ships.find(s => s.target.mmsi === selection.mmsi);
             if (!ship) {
                 return null;
             }
             title = this.#getShipName(ship.target);
             rows = this.#getShipRows(boat, ship);
+            photo = getPhoto(this.#vision.getShip(selection.mmsi));
         } else {
             title = this.#renderPosition('point', selection);
             rows = this.#getPointRows(boat, selection);
         }
+        // the picture of a ship with AIS is beside the short values, that of a boat without AIS is what is known of it
+        const beside =
+            photo && selection.kind === 'ship' && !this.#isPhotoLarge ? Math.min(PHOTO_ROWS, rows.length) : 0;
+        const first = rows.length - beside;
         return (
-            <div className="card">
+            <div className={`card${photo ? ' pictured' : ''}${photo && this.#isPhotoLarge ? ' large' : ''}`}>
                 <header>
                     <h3>{title}</h3>
                     <button
@@ -1822,17 +2455,20 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                         ×
                     </button>
                 </header>
-                <dl>
-                    {rows.map(([name, value, bad]) => [
+                {photo && !beside ? this.#renderPhoto(photo, 0, 0) : null}
+                <dl className={beside ? 'shot' : undefined}>
+                    {rows.map(([name, value, bad], i) => [
                         <dt key={`${name}-name`}>{name}</dt>,
                         <dd
                             key={`${name}-value`}
-                            className={bad ? 'bad' : undefined}
+                            className={`${bad ? 'bad' : ''}${beside && i >= first ? ' short' : ''}`}
                         >
                             {value}
                         </dd>,
                     ])}
+                    {photo && beside ? this.#renderPhoto(photo, beside, first + 1) : null}
                 </dl>
+                {selection.kind === 'seen' ? <small>{this.word('estimated')}</small> : null}
             </div>
         );
     }
@@ -1848,8 +2484,38 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             .join(' · ');
     }
 
+    /** How much of the track is shown */
+    #renderTrackHours(): JSX.Element {
+        const current = this.#trackMs / 3_600_000;
+        const hours = [...new Set([...TRACK_HOURS, this.settings.trackHours || DEFAULTS.trackHours])];
+        return (
+            <div
+                key="hours"
+                className="hours"
+            >
+                {hours
+                    .sort((a, b) => a - b)
+                    .map(value => (
+                        <button
+                            key={value}
+                            type="button"
+                            className={value === current ? 'on' : undefined}
+                            aria-pressed={value === current}
+                            onClick={() => {
+                                this.#trackHours = value;
+                                this.#draw();
+                            }}
+                        >
+                            {value < 48 ? `${value} h` : `${Math.round(value / 24)} d`}
+                        </button>
+                    ))}
+            </div>
+        );
+    }
+
     #renderMenu(copyright: string): JSX.Element {
         const current = this.#getMapName();
+        const recording = this.#recording;
         const maps: [MapName, PlotterWord][] = [
             ['street', 'map'],
             ['satellite', 'satellite'],
@@ -1875,7 +2541,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                         </button>
                     ))}
                 </div>
-                {LAYER_WORDS.map(([name, word]) => (
+                {LAYER_WORDS.filter(([name]) => name !== 'seen' || this.#visionIds.length).map(([name, word]) => [
                     <label key={name}>
                         <input
                             type="checkbox"
@@ -1886,8 +2552,27 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                             }}
                         />
                         {this.word(word)}
-                    </label>
-                ))}
+                    </label>,
+                    name === 'track' && this.#isLayerOn(name) ? this.#renderTrackHours() : null,
+                ])}
+                {recording === null ? null : (
+                    <>
+                        <hr />
+                        <label>
+                            <input
+                                type="checkbox"
+                                checked={recording}
+                                disabled={this.editMode}
+                                onChange={() => {
+                                    this.setState(`${this.settings.instance}.track.recording`, !recording).catch(() => {
+                                        // the user may not write states
+                                    });
+                                }}
+                            />
+                            {this.word('recordTrack')}
+                        </label>
+                    </>
+                )}
                 {copyright ? <small>{copyright}</small> : null}
             </div>
         );
@@ -1933,6 +2618,9 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                         {`≈ ${this.word('substitutes')}: ${[...boat.substitutes].map(name => this.#getValueName(name)).join(', ')}`}
                     </div>
                 ) : null}
+                {this.#modeRequest?.isLate ? (
+                    <div>{`${this.word('notConfirmed')}: ${this.word(MODES[this.#modeRequest.mode].word)}`}</div>
+                ) : null}
                 {boat.depth !== null && boat.depth < this.#safetyDepth ? (
                     <div>{`${this.word('shallow')}: ${formatNum(boat.depth, 1, comma)} m`}</div>
                 ) : null}
@@ -1950,6 +2638,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
     }
 
     #renderChart(boat: Boat, nav: Navigation | null, ships: Ship[]): JSX.Element {
+        const seen = this.#getSeen(ships);
         const night = this.#night ?? !!this.settings.night;
         const courseUp = this.#courseUp ?? !!this.settings.courseUp;
         const colors = night ? NIGHT : DAY;
@@ -1971,9 +2660,11 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         this.#view = view;
         const copyright = this.#getCopyright(night);
         const scale = view ? niceBelow((110 * view.metersPerPx) / M_PER_NM) : 0;
+        const track = view && this.#makeTrack(view, boat);
+        const card = this.#renderCard(boat, ships, seen, nav);
 
         return (
-            <div className={night ? 'chart night' : 'chart'}>
+            <div className={`chart${night ? ' night' : ''}${this.#isPlanning ? ' planning' : ''}`}>
                 <svg
                     ref={this.#setChart}
                     viewBox={`0 0 ${w || 1} ${h || 1}`}
@@ -1995,9 +2686,24 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                         <>
                             {this.#renderTiles(view, night)}
                             {this.#renderRings(view, boat, colors)}
-                            {this.#renderTrack(view, boat, colors)}
+                            {track ? (
+                                <TrackLine
+                                    track={track}
+                                    colors={colors}
+                                />
+                            ) : null}
                             {this.#renderRoute(view, boat, nav, colors)}
+                            {this.#isLayerOn('route') && this.#plan.waypoints.length ? (
+                                <PlannedRoute
+                                    view={view}
+                                    plan={this.#plan}
+                                    colors={colors}
+                                    isEditing={this.#isPlanning}
+                                    selected={this.#planned}
+                                />
+                            ) : null}
                             {this.#renderSelection(view, boat, ships, colors)}
+                            {this.#renderSeen(view, seen, colors)}
                             {this.#renderShips(
                                 view,
                                 ships,
@@ -2012,6 +2718,14 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                 {view ? this.#renderRose(view, boat) : null}
                 {this.#renderAlarms(boat, ships)}
                 <div className="tools top">
+                    {this.#canPlan
+                        ? this.#renderTool(
+                              'route',
+                              'planRoute',
+                              () => this.#setPlanning(!this.#isPlanning),
+                              this.#isPlanning,
+                          )
+                        : null}
                     {this.#renderTool(
                         'layers',
                         'layers',
@@ -2036,16 +2750,29 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                 </div>
                 {this.#menuOpen ? this.#renderMenu(copyright) : null}
                 <div className="tools bottom">
-                    {this.#center
-                        ? this.#renderTool('center', 'centerBoat', () => {
-                              this.#center = null;
-                              this.#draw();
-                          })
+                    {this.#center || boat.pos
+                        ? this.#renderTool(
+                              'center',
+                              'centerBoat',
+                              () => {
+                                  this.#center = null;
+                                  this.#draw();
+                              },
+                              // lit while the chart follows the boat
+                              !this.#center,
+                          )
                         : null}
                     {this.#renderTool('plus', 'zoomIn', () => this.#zoom(0.5))}
                     {this.#renderTool('minus', 'zoomOut', () => this.#zoom(2))}
                 </div>
-                {this.#renderCard(boat, ships)}
+                {card}
+                {track && !card ? (
+                    <TrackLegend
+                        track={track}
+                        colors={colors}
+                        comma={this.isFloatComma}
+                    />
+                ) : null}
                 {view ? (
                     <div
                         className="scale"
@@ -2120,14 +2847,90 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         );
     }
 
-    /** The wind or the autopilot; a touch on the dial or on the names above it switches */
+    #setMode(mode: number): void {
+        const isOn = mode === this.#mode;
+        // standby is always sent: it must not depend on what the autopilot reported last
+        if (isOn && mode !== 0) {
+            return;
+        }
+        clearTimeout(this.#modeTimer);
+        this.#modeRequest = isOn ? null : { mode, isLate: false };
+        const onLate = (): void => {
+            clearTimeout(this.#modeTimer);
+            this.#modeRequest = { mode, isLate: true };
+            this.#draw();
+            this.#modeTimer = setTimeout(() => {
+                this.#modeRequest = null;
+                this.#draw();
+            }, MODE_FAILED_MS);
+        };
+        if (!isOn) {
+            this.#modeTimer = setTimeout(onLate, MODE_TIMEOUT_MS);
+        }
+        this.setState(`${this.settings.instance}.autoPilot.state`, mode).catch(onLate);
+        this.#draw();
+    }
+
+    /**
+     * The buttons of the autopilot: standby, auto and wind, below them the course by some degrees. Off while the bus is
+     * silent, the course also while the autopilot does not steer
+     */
+    #renderSteering(mode: number | null): JSX.Element {
+        const request = this.#modeRequest;
+        return (
+            <div
+                className="steer"
+                role="group"
+                aria-label={this.word('autopilot')}
+            >
+                <div className="modes">
+                    {MODES.slice(0, 3).map(m => (
+                        <button
+                            key={m.val}
+                            type="button"
+                            className={request?.mode === m.val && !request.isLate ? 'pending' : undefined}
+                            style={{ '--mode': m.color } as CSSProperties}
+                            aria-pressed={mode === m.val}
+                            aria-label={`${this.word('autopilot')}: ${this.word(m.word)}`}
+                            disabled={this.editMode || this.#isSilent}
+                            onClick={() => this.#setMode(m.val)}
+                        >
+                            {this.word(m.word)}
+                        </button>
+                    ))}
+                </div>
+                {PILOT_STEPS.map(step => {
+                    const command = this.editMode ? null : getPilotCommand(mode, step);
+                    return (
+                        <button
+                            key={step}
+                            type="button"
+                            disabled={!command}
+                            onClick={() =>
+                                command &&
+                                void this.setState(`${this.settings.instance}.autoPilot.${command.id}`, command.val)
+                            }
+                        >
+                            {getStepLabel(step)}
+                        </button>
+                    );
+                })}
+            </div>
+        );
+    }
+
+    /**
+     * The wind or the autopilot; a touch on the dial or on the names above it switches. Without an autopilot there is
+     * nothing to switch, and without a rudder angle no rudder.
+     */
     #renderDial(boat: Boat, isCompact: boolean): JSX.Element {
         const comma = this.isFloatComma;
         const pilot = this.#getPilot(boat);
         const force = beaufort(boat.tws);
         const mode = MODES.find(m => m.val === pilot.mode);
         // compact there is no dial, only the wind
-        const isPilot = !isCompact && (this.#dial ?? this.settings.dial) === 'autopilot';
+        const hasPilot = this.#hasPilot;
+        const isPilot = hasPilot && !isCompact && (this.#dial ?? this.settings.dial) === 'autopilot';
         const show = (dial: DialName): void => {
             this.#dial = dial;
             this.#draw();
@@ -2159,52 +2962,66 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                 substitute={has('twd')}
             />
         );
+        const bft = force === null ? null : <small>{`${force} Bft`}</small>;
+        const dial = isPilot ? (
+            <PilotDial
+                values={pilot}
+                showAwa={false}
+                showRudder={false}
+                word={key => this.word(key)}
+                lang={this.systemLang}
+                uid={this.#uid}
+                unwrapper={this.#unwrapper}
+                bare
+            />
+        ) : (
+            this.#renderWindDial(boat)
+        );
         return (
             <section className={isPilot ? 'gauge pilot' : 'gauge'}>
-                <div className="tabs">
-                    <button
-                        type="button"
-                        aria-pressed={!isPilot}
-                        onClick={() => show('wind')}
-                    >
-                        {this.word('wind')}
-                        {force === null ? null : <small>{`${force} Bft`}</small>}
-                    </button>
-                    <button
-                        type="button"
-                        aria-pressed={isPilot}
-                        onClick={() => show('autopilot')}
-                    >
-                        {mode?.val ? (
-                            <i
-                                title={this.word(mode.word)}
-                                style={{ background: mode.color }}
-                            />
-                        ) : null}
-                        {this.word('autopilot')}
-                    </button>
-                </div>
-                <button
-                    type="button"
-                    className="face"
-                    aria-label={this.word(isPilot ? 'wind' : 'autopilot')}
-                    onClick={() => show(isPilot ? 'wind' : 'autopilot')}
-                >
-                    {isPilot ? (
-                        <PilotDial
-                            values={pilot}
-                            showAwa={false}
-                            showRudder={false}
-                            word={key => this.word(key)}
-                            lang={this.systemLang}
-                            uid={this.#uid}
-                            unwrapper={this.#unwrapper}
-                            bare
-                        />
-                    ) : (
-                        this.#renderWindDial(boat)
-                    )}
-                </button>
+                {hasPilot ? (
+                    <>
+                        <div className="tabs">
+                            <button
+                                type="button"
+                                aria-pressed={!isPilot}
+                                onClick={() => show('wind')}
+                            >
+                                {this.word('wind')}
+                                {bft}
+                            </button>
+                            <button
+                                type="button"
+                                aria-pressed={isPilot}
+                                onClick={() => show('autopilot')}
+                            >
+                                {mode?.val ? (
+                                    <i
+                                        title={this.word(mode.word)}
+                                        style={{ background: mode.color }}
+                                    />
+                                ) : null}
+                                {this.word('autopilot')}
+                            </button>
+                        </div>
+                        <button
+                            type="button"
+                            className="face"
+                            aria-label={this.word(isPilot ? 'wind' : 'autopilot')}
+                            onClick={() => show(isPilot ? 'wind' : 'autopilot')}
+                        >
+                            {dial}
+                        </button>
+                    </>
+                ) : (
+                    <>
+                        <div className="tabs title">
+                            {this.word('wind')}
+                            {bft}
+                        </div>
+                        <div className="face">{dial}</div>
+                    </>
+                )}
                 {isPilot ? (
                     <>
                         <Reading
@@ -2236,11 +3053,14 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                         {twd('br')}
                     </>
                 )}
-                <RudderBar
-                    name={this.word('rudder')}
-                    angle={boat.rudder}
-                    lang={this.systemLang}
-                />
+                {boat.rudder === null ? null : (
+                    <RudderBar
+                        name={this.word('rudder')}
+                        angle={boat.rudder}
+                        lang={this.systemLang}
+                    />
+                )}
+                {isPilot ? this.#renderSteering(pilot.mode) : null}
             </section>
         );
     }
@@ -2380,6 +3200,8 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                 this.#windHistory = [];
                 this.#selection = null;
                 this.#center = null;
+                this.#isPlanning = false;
+                this.#planned = null;
             }
             this.#discoveredSocket = this.socket;
             this.#discoveredInstance = instance;
@@ -2391,6 +3213,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         this.#updateDepths(boat);
         this.#updateWind(boat);
         this.#updateTrack(boat);
+        this.#updatePlan();
         const nav = this.#getNavigation(boat);
         const ships = this.#getShips(boat);
         const isCompact = this.#compact ?? !!this.settings.compact;

@@ -127,7 +127,7 @@
     "licenseInformation": {
       "license": "CC-BY-NC-ND-4.0",
       "type": "free",
-      "link": "https://github.com/ioSofting/ioBroker.nmea/blob/main/README.md#license"
+      "link": "https://creativecommons.org/licenses/by-nc-nd/4.0/"
     },
     "platform": "Javascript/Node.js",
     "mode": "daemon",
@@ -496,7 +496,7 @@
     ],
     "globalDependencies": [
       {
-        "admin": ">=7.6.17"
+        "admin": ">=7.6.20"
       }
     ]
   },
@@ -504,6 +504,8 @@
     "serialPort": "COM3",
     "type": "ngt1",
     "canPort": "can0",
+    "orcaIp": "",
+    "orcaEnabled": false,
     "updateAtLeastEveryMs": 60000,
     "magneticVariation": "magneticVariation.variation",
     "simulationEnabled": false,
@@ -529,6 +531,10 @@
     "boatLength": 0,
     "boatBeam": 0,
     "boatDraft": 0,
+    "routeDepth": 0,
+    "routeSpeed": 6,
+    "trackDays": 0,
+    "visionInstance": "*",
     "substituteEnabled": false,
     "substituteTimeout": 10,
     "substitute": []

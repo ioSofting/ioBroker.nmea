@@ -7,5 +7,6 @@
   "pressureAlarm": "Pressure is falling by %s mbar in %s",
   "Substitute values": "Substitute values",
   "Substitute values are used": "Substitute values are used",
-  "Values that the bus does not deliver": "Values that the bus does not deliver"
+  "Values that the bus does not deliver": "Values that the bus does not deliver",
+  "Orca Core connected": "Orca Core connected"
 }

@@ -16,8 +16,8 @@ export default class YDWG extends GenericDriver {
     private readonly port: number;
     private readonly protocol: 'tcp' | 'udp';
     private parser: FromPgn | null = null;
-    private reconnectTimeout: NodeJS.Timeout | null = null;
-    private aliveInterval: NodeJS.Timeout | null = null;
+    private reconnectTimeout: ioBroker.Timeout | null = null;
+    private aliveInterval: ioBroker.Interval | null = null;
     private lastMessageTime = 0;
     private tcpLineBuffer = '';
 
@@ -25,12 +25,18 @@ export default class YDWG extends GenericDriver {
     private connected = false;
 
     /** Outbound lines waiting to be written, oldest first (also while the socket is not ready). */
-    private outQueue: string[] = [];
+    private outQueue: { line: string; time: number }[] = [];
 
     /** Runs while the pause after the last written line is not over yet. */
-    private sendTimer: NodeJS.Timeout | null = null;
+    private sendTimer: ioBroker.Timeout | null = null;
 
     private static readonly MAX_OUT_QUEUE = 100;
+
+    /**
+     * A line that waited longer is not sent any more, ms. Without the gateway the queue fills up: when it is back, it
+     * would get old values and commands, and all of them at once in the moment it starts.
+     */
+    private static readonly MAX_OUT_AGE_MS = 1000;
 
     /**
      * Pause between two lines written to the gateway. When the adapter wrote a burst of lines at
@@ -66,19 +72,22 @@ export default class YDWG extends GenericDriver {
 
     reconnect(): void {
         this.connected = false;
+        // Else the system goes on sending what was written to the old connection, and it arrives minutes later
+        this.socketTcp?.destroy();
         if (this.aliveInterval) {
-            clearInterval(this.aliveInterval);
+            this.adapter.clearInterval(this.aliveInterval);
             this.aliveInterval = null;
         }
         if (this.reconnectTimeout) {
-            clearTimeout(this.reconnectTimeout);
+            this.adapter.clearTimeout(this.reconnectTimeout);
             this.reconnectTimeout = null;
         }
-        this.reconnectTimeout = setTimeout(() => {
-            this.reconnectTimeout = null;
-            this.adapter.log.debug('Reconnecting to YDEN-0x...');
-            this.startClient();
-        }, 5000);
+        this.reconnectTimeout =
+            this.adapter.setTimeout(() => {
+                this.reconnectTimeout = null;
+                this.adapter.log.debug('Reconnecting to YDEN-0x...');
+                this.startClient();
+            }, 5000) ?? null;
     }
 
     startClient(): void {
@@ -119,12 +128,15 @@ export default class YDWG extends GenericDriver {
                 this.socketUdp?.setBroadcast(true);
                 const addr = this.socketUdp?.address();
                 this.adapter.log.debug(`Listening for YDEN-0x UDP packets on ${addr?.address}:${addr?.port}`);
-                this.aliveInterval = setInterval(() => {
-                    if (this.lastMessageTime && Date.now() - this.lastMessageTime > 10000) {
-                        this.adapter.log.warn('No UDP packets received from YDEN-0x for 10 seconds, reconnecting...');
-                        this.reconnect();
-                    }
-                }, 10_000);
+                this.aliveInterval =
+                    this.adapter.setInterval(() => {
+                        if (this.lastMessageTime && Date.now() - this.lastMessageTime > 10000) {
+                            this.adapter.log.warn(
+                                'No UDP packets received from YDEN-0x for 10 seconds, reconnecting...',
+                            );
+                            this.reconnect();
+                        }
+                    }, 10_000) ?? null;
             });
         } else {
             this.tcpLineBuffer = '';
@@ -133,19 +145,22 @@ export default class YDWG extends GenericDriver {
                 this.lastMessageTime = Date.now();
                 this.connected = true;
                 this.sendNext();
-                this.aliveInterval = setInterval(() => {
-                    if (this.lastMessageTime && Date.now() - this.lastMessageTime > 10000) {
-                        this.adapter.log.warn('No TCP packets received from YDEN-0x for 10 seconds, reconnecting...');
-                        this.reconnect();
-                    }
-                }, 10_000);
+                this.aliveInterval =
+                    this.adapter.setInterval(() => {
+                        if (this.lastMessageTime && Date.now() - this.lastMessageTime > 10000) {
+                            this.adapter.log.warn(
+                                'No TCP packets received from YDEN-0x for 10 seconds, reconnecting...',
+                            );
+                            this.reconnect();
+                        }
+                    }, 10_000) ?? null;
             });
             // Send every line as soon as it is written, in its own segment (see SEND_GAP_MS).
             this.socketTcp.setNoDelay(true);
 
             this.socketTcp.on('data', (chunk: Buffer) => {
                 if (this.reconnectTimeout) {
-                    clearTimeout(this.reconnectTimeout);
+                    this.adapter.clearTimeout(this.reconnectTimeout);
                     this.reconnectTimeout = null;
                 }
 
@@ -274,6 +289,10 @@ export default class YDWG extends GenericDriver {
         this.sendNext();
     }
 
+    isAlive(): boolean {
+        return super.isAlive() && this.isReady();
+    }
+
     private isReady(): boolean {
         if (!this.connected) {
             return false;
@@ -283,7 +302,7 @@ export default class YDWG extends GenericDriver {
 
     /** Queue an outbound line (bounded: the oldest line is dropped when the queue is full). */
     private enqueue(payload: string): void {
-        this.outQueue.push(payload);
+        this.outQueue.push({ line: payload, time: performance.now() });
         if (this.outQueue.length > YDWG.MAX_OUT_QUEUE) {
             this.outQueue.shift();
         }
@@ -297,35 +316,41 @@ export default class YDWG extends GenericDriver {
         if (this.sendTimer || !this.isReady()) {
             return;
         }
-        const payload = this.outQueue.shift();
-        if (!payload) {
+        const oldest = performance.now() - YDWG.MAX_OUT_AGE_MS;
+        let next = this.outQueue.shift();
+        while (next && next.time < oldest) {
+            next = this.outQueue.shift();
+        }
+        if (!next) {
             return;
         }
+        const payload = next.line;
         if (this.protocol === 'tcp') {
             this.socketTcp!.write(payload);
         } else {
             this.socketUdp!.send(payload, this.port, this.ipAddress);
         }
         // Also after the last queued line, so a line written right after it keeps the gap too.
-        this.sendTimer = setTimeout(() => {
-            this.sendTimer = null;
-            this.sendNext();
-        }, YDWG.SEND_GAP_MS);
+        this.sendTimer =
+            this.adapter.setTimeout(() => {
+                this.sendTimer = null;
+                this.sendNext();
+            }, YDWG.SEND_GAP_MS) ?? null;
     }
 
     stop(): void {
         this.connected = false;
         this.outQueue = [];
         if (this.sendTimer) {
-            clearTimeout(this.sendTimer);
+            this.adapter.clearTimeout(this.sendTimer);
             this.sendTimer = null;
         }
         if (this.reconnectTimeout) {
-            clearTimeout(this.reconnectTimeout);
+            this.adapter.clearTimeout(this.reconnectTimeout);
             this.reconnectTimeout = null;
         }
         if (this.aliveInterval) {
-            clearInterval(this.aliveInterval);
+            this.adapter.clearInterval(this.aliveInterval);
             this.aliveInterval = null;
         }
         if (this.socketTcp) {

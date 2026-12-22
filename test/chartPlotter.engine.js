@@ -73,7 +73,12 @@ describe('Chart plotter: navigation', () => {
         for (const drop of [weak, strong]) {
             const points = read(drop);
             assert.deepEqual(points[0], [0, -28], 'the tip is next to the boat');
-            assert.deepEqual(points.at(-1), [0, -28], 'the shape is closed');
+            assert.match(drop.path, /^M \S+ \S+ L \S+ \S+ A [^A-Z]+ Z$/, 'closed, with straight sides');
+            for (const [x, y] of points.slice(1)) {
+                near(Math.hypot(x, y + drop.center), drop.radius, 0.02, 'the side ends at the circle');
+                // from the tip to there it is at a right angle to the radius
+                near((x * x + (y + 28) * (y + drop.center)) / drop.radius ** 2, 0, 0.01, 'without a corner');
+            }
             assert.ok(
                 points.every(([x, y]) => Math.abs(x) <= drop.radius + 0.01 && y <= -28),
                 'nothing is nearer to the boat than the tip',
@@ -426,5 +431,363 @@ describe('Chart plotter: names on the chart', () => {
         const width = nautic.textWidth('NORDIC STAR 12', 12);
         assert.ok(width > 95 && width < 125, String(width));
         assert.equal(nautic.textWidth('海', 12), 12);
+    });
+});
+
+describe('Chart plotter: speed on the track', () => {
+    let track;
+    before(async () => {
+        track = await import(`${SRC}/track.ts`);
+    });
+
+    const MIN = 60_000;
+    /** 100 px per minute of longitude */
+    const toScreen = p => ({ x: (p.lon - 10) * 6000, y: (54 - p.lat) * 6000 });
+    const size = { w: 1000, h: 1000 };
+    /** To the east, a point per minute */
+    const sail = (count, from, kn, sog = kn) =>
+        Array.from({ length: count }, (_, i) => ({
+            lat: 54,
+            lon: from.lon + ((i + 1) * kn) / 60 / 60 / Math.cos(54 * (Math.PI / 180)),
+            ts: from.ts + (i + 1) * MIN,
+            sog,
+        }));
+
+    it('gets the recorded track from the adapter', async () => {
+        const asked = [];
+        const socket = {
+            sendTo: (...args) => {
+                asked.push(args);
+                return Promise.resolve({ points: [[1000, 54, 10, null]] });
+            },
+        };
+        assert.deepEqual(await track.loadRecordedTrack(socket, 'nmea.0', 1, 2, 3), [
+            { lat: 54, lon: 10, ts: 1000, sog: null },
+        ]);
+        assert.deepEqual(asked, [['nmea.0', 'getTrack', { from: 1, to: 2, max: 3 }]]);
+        const denied = { sendTo: () => Promise.reject(new Error('permissionError')) };
+        assert.equal(await track.loadRecordedTrack(denied, 'nmea.0', 1, 2, 3), null);
+        assert.equal(await track.loadRecordedTrack({ sendTo: async () => null }, 'nmea.0', 1, 2, 3), null);
+    });
+
+    it('knows the speed with and without SOG, but not after a gap', () => {
+        const a = { lat: 54, lon: 10, ts: 0 };
+        const b = { lat: 54 + 1 / 600, lon: 10, ts: MIN };
+        assert.ok(Math.abs(track.getLegSpeed(a, b) - 6) < 0.05);
+        assert.equal(track.getLegSpeed({ ...a, sog: 4 }, { ...b, sog: 5 }), 4.5);
+        assert.equal(track.getLegSpeed(a, { ...b, ts: 6 * MIN }), null);
+    });
+
+    it('chooses the colors for the boat, not for a jump of the position', () => {
+        const start = { lat: 54, lon: 10, ts: 0, sog: 7 };
+        assert.equal(track.getSpeedStep([start, ...sail(200, start, 7)]), 1.5);
+        assert.equal(track.getSpeedStep([start, ...sail(200, start, 24)]), 5);
+        const jump = [start, ...sail(200, start, 7)];
+        jump[100] = { ...jump[100], sog: 80 };
+        assert.equal(track.getSpeedStep(jump), 1.5);
+        assert.equal(track.getSpeedStep([]), 0.5);
+    });
+
+    it('has a part for every speed, a mark every few minutes and no line over a gap', () => {
+        const start = { lat: 54, lon: 10, ts: 0, sog: 3 };
+        const slow = sail(20, start, 3);
+        const fast = sail(20, slow[19], 8);
+        const later = { ...fast[19], lon: fast[19].lon + 0.02, ts: fast[19].ts + 60 * MIN };
+        const drawn = track.drawTrack([start, ...slow, ...fast, later, ...sail(5, later, 8)], toScreen, 2, size);
+        assert.deepEqual(
+            drawn.parts.map(({ speed }) => speed),
+            // the leg from one speed to the other is between them
+            [1, 2, 4, 4],
+        );
+        assert.equal(drawn.lines.length, 2);
+        assert.equal(drawn.gaps.length, 1);
+        assert.ok(drawn.markMinutes >= 2 && drawn.markMinutes <= 5, String(drawn.markMinutes));
+        const xs = drawn.marks.map(([p, q]) => (p.x + q.x) / 2);
+        const steps = xs.slice(1).map((x, i) => x - xs[i]);
+        // the fast ones are farther apart
+        assert.ok(steps[steps.length - 3] > 2 * steps[1]);
+        assert.ok(drawn.marks.every(([p, q]) => Math.abs(p.x - q.x) < 0.1 && Math.abs(p.y - q.y) === 12));
+    });
+
+    it('draws thousands of points as only so many as one can see', () => {
+        const start = { lat: 54, lon: 10, ts: 0, sog: 5 };
+        const points = [start, ...sail(4000, start, 0.5, 5)];
+        const { lines } = track.drawTrack(points, toScreen, 2, size);
+        assert.equal(lines.length, 1);
+        assert.ok(lines[0].length < 2500, String(lines[0].length));
+        const last = toScreen(points[4000]);
+        assert.deepEqual(lines[0][lines[0].length - 1], last);
+        assert.deepEqual(track.drawTrack([], toScreen, 2, size), {
+            lines: [],
+            parts: [],
+            gaps: [],
+            marks: [],
+            markMinutes: 0,
+        });
+    });
+
+    it('tells when the boat was at a place', () => {
+        const start = { lat: 54, lon: 10, ts: 0, sog: 6 };
+        const points = [start, ...sail(10, start, 6)];
+        const middle = toScreen({ lat: 54, lon: (points[4].lon + points[5].lon) / 2 });
+        const found = track.findOnTrack(points, toScreen, { x: middle.x, y: middle.y + 6 }, 10);
+        assert.ok(Math.abs(found.ts - 4.5 * MIN) < 1);
+        assert.equal(found.sog, 6);
+        assert.equal(track.findOnTrack(points, toScreen, { x: middle.x, y: middle.y + 16 }, 10), null);
+        assert.equal(track.findOnTrack([], toScreen, middle, 10), null);
+    });
+});
+
+describe('Chart plotter: planned route', () => {
+    let plan;
+    before(async () => {
+        plan = await import(`${SRC}/routePlan.ts`);
+    });
+
+    const A = { lat: 54, lon: 10 };
+    const B = { lat: 54.1, lon: 10 };
+    const C = { lat: 54.1, lon: 10.2 };
+    const leg = (from, to, more) => ({
+        distance: 5,
+        points: [
+            [from.lat, from.lon],
+            [to.lat, to.lon],
+        ],
+        problems: [],
+        ...more,
+    });
+    const path = (waypoints, legs) =>
+        JSON.stringify({ waypoints, safeDepth: 3, speed: 6, distance: 10, minDepth: 2.5, legs });
+
+    const start = (...waypoints) => {
+        const written = [];
+        const route = new plan.RoutePlan(json => written.push(JSON.parse(json)));
+        const legs = waypoints.slice(1).map((to, i) => leg(waypoints[i], to));
+        route.update(JSON.stringify(waypoints), path(waypoints, legs), 2);
+        return { route, written, state: path(waypoints, legs) };
+    };
+
+    it('reads the states of the adapter', () => {
+        const { route } = start(A, B, C);
+        assert.equal(route.isReady, true);
+        assert.equal(route.distance, 10);
+        assert.equal(route.speed, 6);
+        assert.equal(route.minDepth, 2.5);
+        const empty = new plan.RoutePlan(() => {});
+        for (const wrong of [undefined, null, '', 'hello', '{"a":1}', '[null,{"lat":"1"}]']) {
+            empty.update(wrong, wrong, null);
+            assert.deepEqual(empty.waypoints, []);
+            assert.equal(empty.isReady, false);
+        }
+    });
+
+    it('keeps the legs that do not change while the adapter looks for the others', () => {
+        const { route, written, state } = start(A, B);
+        route.change([...route.waypoints, C]);
+        assert.deepEqual(written, [[A, B, C]]);
+        assert.deepEqual(
+            route.legs.map(({ isReady }) => isReady),
+            [true, false],
+        );
+        // the old value comes once more before the adapter answers
+        route.update(JSON.stringify([A, B]), state, 2);
+        assert.equal(route.waypoints.length, 3);
+        assert.equal(route.isReady, false);
+        route.update(JSON.stringify([A, B, C]), state, 1);
+        assert.equal(route.isReady, false);
+        route.update(JSON.stringify([A, B, C]), path([A, B, C], [leg(A, B), leg(B, C)]), 2);
+        assert.equal(route.isReady, true);
+        // now another chart may change them
+        route.update(JSON.stringify([A, C]), state, 1);
+        assert.deepEqual(route.waypoints, [A, C]);
+    });
+
+    it('goes back to the waypoints of the adapter if it does not take the others', () => {
+        const { route, state } = start(A, B);
+        route.change([A]);
+        route.update(JSON.stringify([A, B]), state, 2, Date.now() + 1000);
+        assert.equal(route.waypoints.length, 1);
+        route.update(JSON.stringify([A, B]), state, 2, Date.now() + 10_000);
+        assert.equal(route.waypoints.length, 2);
+    });
+
+    it('writes a moved waypoint once, and nothing if it was the chart that moved', () => {
+        const { route, written, state } = start(A, B, C);
+        const moved = { lat: 54.123456789, lon: 10.05 };
+        route.drag([A, { lat: 54.12, lon: 10 }, C]);
+        route.drag([A, moved, C]);
+        // values that come while the finger is down change nothing
+        route.update(JSON.stringify([A, B, C]), state, 2);
+        assert.deepEqual(route.waypoints[1], moved);
+        assert.equal(written.length, 0);
+        route.drop();
+        assert.deepEqual(written, [[A, { lat: 54.123457, lon: 10.05 }, C]]);
+        route.undo();
+        assert.deepEqual(route.waypoints, [A, B, C]);
+        assert.equal(route.canUndo, false);
+        route.drag([A, moved, C]);
+        route.cancelDrag();
+        route.drop();
+        assert.deepEqual(route.waypoints, [A, B, C]);
+        assert.equal(written.length, 2);
+    });
+
+    it('keeps a straight line straight when a point is added or the way is reversed', () => {
+        const { route, written } = start(A, B, C);
+        route.toggleDirect(1);
+        assert.equal(written[0][1].direct, true);
+        // the adapter has to find this way anew, the other one stays
+        assert.deepEqual(
+            route.legs.map(({ isReady }) => isReady),
+            [false, true],
+        );
+        route.change(route.insert(1, { lat: 54.05, lon: 10.01 }));
+        assert.deepEqual(
+            route.waypoints.map(({ direct }) => !!direct),
+            [false, true, true, false],
+        );
+        route.reverse();
+        assert.deepEqual(
+            route.waypoints.map(({ lat, direct }) => [lat, !!direct]),
+            [
+                [54.1, false],
+                [54.1, false],
+                [54.05, true],
+                [54, true],
+            ],
+        );
+        route.toggleDirect(3);
+        assert.equal('direct' in route.waypoints[3], false);
+    });
+
+    it('tells a long detour', () => {
+        const route = new plan.RoutePlan(() => {});
+        const isDetour = distance => {
+            route.update(JSON.stringify([A, B]), path([A, B], [leg(A, B, { distance })]), 2);
+            return route.legs[0].isDetour;
+        };
+        // the straight line is 6 NM long
+        assert.equal(isDetour(9), false);
+        assert.equal(isDetour(40), true);
+    });
+
+    it('cuts the bad part out of the way', () => {
+        const line = [A, B, C];
+        assert.deepEqual(plan.cutLine(line, { lat: 54.05, lon: 10 }, { lat: 54.1, lon: 10.1 }), [
+            { lat: 54.05, lon: 10 },
+            B,
+            { lat: 54.1, lon: 10.1 },
+        ]);
+        assert.equal(plan.cutLine(line, { lat: 54.02, lon: 10 }, { lat: 54.04, lon: 10 }).length, 2);
+        const problem = { type: 'shallow', from: [54.02, 10], to: [54.04, 10] };
+        const route = new plan.RoutePlan(() => {});
+        route.update(JSON.stringify([A, B]), path([A, B], [leg(A, B, { problems: [problem], noWay: true })]), 3);
+        assert.equal(route.legs[0].noWay, true);
+        assert.deepEqual(route.legs[0].problems, [
+            {
+                type: 'shallow',
+                points: [
+                    { lat: 54.02, lon: 10 },
+                    { lat: 54.04, lon: 10 },
+                ],
+            },
+        ]);
+    });
+
+    it('has all its words in every language', async () => {
+        const { getChartWord } = await import(`${SRC}/chartWords.ts`);
+        for (const lang of ['en', 'de', 'ru', 'pt', 'nl', 'fr', 'it', 'es', 'pl', 'uk', 'zh-cn']) {
+            assert.match(getChartWord(lang, 'deletePoint'), /\{n\}/, lang);
+            assert.ok(getChartWord(lang, 'planNote').length > 20, lang);
+            assert.match(getChartWord(lang, 'tooManyPoints'), /\{n\}/, lang);
+            assert.match(getChartWord(lang, 'points'), /\{n\}/, lang);
+        }
+    });
+});
+
+describe('Chart plotter: routes as GPX', () => {
+    let gpx;
+    before(async () => {
+        gpx = await import(`${SRC}/gpx.ts`);
+    });
+
+    it('reads the routes a chart plotter saved', () => {
+        const file = `<?xml version="1.0" encoding="UTF-8"?>
+<!-- <rte><rtept lat="1" lon="1"/><rtept lat="2" lon="2"/></rte> is no route -->
+<gpx xmlns="http://www.topografix.com/GPX/1/1" xmlns:rm="http://www.example.com" creator="test" version="1.1">
+  <wpt lat="54.5" lon="10.3"><name>BUOY</name></wpt>
+  <rte>
+    <name>Kiel &amp;
+      Laboe</name>
+    <extensions><rm:name>other</rm:name></extensions>
+    <rtept lat="54.3301" lon="10.1502"><name>KIEL</name><sym>Waypoint</sym></rtept>
+    <rtept lon='10.2' lat='54.4'/>
+    <rtept lat="54.42" lon="10.21"><name><![CDATA[LABOE <1>]]></name></rtept>
+    <rtept lat="95" lon="10"><name>WRONG</name></rtept>
+  </rte>
+  <rte><name>Short</name><rtept lat="54" lon="10"/></rte>
+  <rte><rtept lat="54.1" lon="10.1"></rtept><rtept lat="54.2" lon="10.2"></rtept></rte>
+  <trk><name>Track</name><trkseg><trkpt lat="54" lon="10"/><trkpt lat="54.1" lon="10.1"/></trkseg></trk>
+</gpx>`;
+        assert.deepEqual(gpx.readGpx(file), [
+            {
+                name: 'Kiel & Laboe',
+                points: [
+                    { lat: 54.3301, lon: 10.1502, name: 'KIEL' },
+                    { lat: 54.4, lon: 10.2 },
+                    { lat: 54.42, lon: 10.21, name: 'LABOE <1>' },
+                ],
+            },
+            {
+                name: '',
+                points: [
+                    { lat: 54.1, lon: 10.1 },
+                    { lat: 54.2, lon: 10.2 },
+                ],
+            },
+        ]);
+    });
+
+    it('takes the waypoints if there is no route', () => {
+        const file = `<gpx:gpx xmlns:gpx="http://www.topografix.com/GPX/1/1">
+<gpx:metadata><gpx:author><gpx:name>Someone</gpx:name></gpx:author><gpx:name>Trip</gpx:name></gpx:metadata>
+<gpx:wpt lat="54.1" lon="10.1"><gpx:name>A &#228;&#x00F6;</gpx:name></gpx:wpt><gpx:wpt lat="-54.2" lon="-10.2"/>
+<gpx:trk><gpx:trkseg><gpx:trkpt lat="1" lon="1"/><gpx:trkpt lat="2" lon="2"/></gpx:trkseg></gpx:trk></gpx:gpx>`;
+        assert.deepEqual(gpx.readGpx(file), [
+            {
+                name: 'Trip',
+                points: [
+                    { lat: 54.1, lon: 10.1, name: 'A äö' },
+                    { lat: -54.2, lon: -10.2 },
+                ],
+            },
+        ]);
+        assert.deepEqual(gpx.readGpx('<gpx><wpt lat="54" lon="10"/></gpx>'), []);
+        assert.deepEqual(gpx.readGpx('<gpx><trk><trkseg><trkpt lat="1" lon="1"/><trkpt lat="2" lon="2"/></trkseg></trk></gpx>'), []);
+        assert.deepEqual(gpx.readGpx('no file of a route'), []);
+    });
+
+    it('writes the way the boat goes, and reads it back', () => {
+        const waypoints = [
+            { lat: 54.33, lon: 10.15, name: 'Kiel <Hafen> & "Co"' },
+            { lat: 54.4, lon: 10.2, direct: true },
+            { lat: 54.42, lon: 10.21 },
+        ];
+        const legs = [
+            { points: [waypoints[0], waypoints[1]] },
+            { points: [waypoints[1], { lat: 54.41, lon: 10.19 }, { lat: 54.415, lon: 10.2 }, waypoints[2]] },
+        ];
+        const points = gpx.getRoutePoints(waypoints, legs);
+        assert.deepEqual(
+            points.map(p => p.name),
+            ['Kiel <Hafen> & "Co"', 'WP2', 'WP2-1', 'WP2-2', 'WP3'],
+        );
+        const text = gpx.writeGpx('Route 22.12 14:05', points, new Date(Date.UTC(2026, 11, 22, 13, 5, 7, 123)));
+        assert.match(text, /<time>2026-12-22T13:05:07Z<\/time>/);
+        assert.match(
+            text,
+            /<rtept lat="54.330000" lon="10.150000"><name>Kiel &lt;Hafen&gt; &amp; &quot;Co&quot;<\/name><\/rtept>/,
+        );
+        assert.deepEqual(gpx.readGpx(text), [{ name: 'Route 22.12 14:05', points }]);
     });
 });

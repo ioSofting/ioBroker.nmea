@@ -22,11 +22,17 @@
                         {
                             "label": "Yacht Devices",
                             "value": "ydwg"
+                        },
+                        {
+                            "label": "Orca Core",
+                            "value": "orca"
                         }
                     ],
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "serialPort": {
                     "label": "Serial port",
@@ -35,9 +41,11 @@
                     "command": "list",
                     "manual": true,
                     "noTranslation": true,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 4,
+                    "xl": 4,
                     "hidden": "data.type !== 'ngt1'"
                 },
                 "canPort": {
@@ -47,9 +55,11 @@
                     "command": "listCan",
                     "manual": true,
                     "noTranslation": true,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 4,
+                    "xl": 4,
                     "hidden": "data.type !== 'picanm'"
                 },
                 "ydwgProtocol": {
@@ -65,9 +75,11 @@
                             "label": "UDP"
                         }
                     ],
+                    "xs": 12,
                     "sm": 12,
                     "md": 2,
                     "lg": 1,
+                    "xl": 1,
                     "default": "tcp",
                     "hidden": "data.type !== 'ydwg'"
                 },
@@ -75,9 +87,11 @@
                     "label": "IP",
                     "newLine": true,
                     "type": "text",
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 4,
+                    "xl": 4,
                     "hidden": "data.type !== 'ydwg' || data.ydwgProtocol !== 'tcp'"
                 },
                 "ydwgPort": {
@@ -85,11 +99,39 @@
                     "type": "number",
                     "min": 1,
                     "max": 65535,
+                    "xs": 12,
                     "sm": 12,
                     "md": 2,
                     "lg": 1,
+                    "xl": 1,
                     "hidden": "data.type !== 'ydwg'",
                     "default": 1457
+                },
+                "orcaEnabled": {
+                    "newLine": true,
+                    "type": "checkbox",
+                    "label": "Also read an Orca Core",
+                    "help": "orca_enabled_help",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4,
+                    "hidden": "data.type === 'orca'"
+                },
+                "orcaIp": {
+                    "type": "selectSendTo",
+                    "label": "Orca Core address",
+                    "help": "orca_ip_help",
+                    "command": "listOrca",
+                    "manual": true,
+                    "noTranslation": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4,
+                    "hidden": "data.type !== 'orca' && !data.orcaEnabled"
                 },
                 "updateAtLeastEveryMs": {
                     "newLine": true,
@@ -174,25 +216,31 @@
                             "value": 86400000
                         }
                     ],
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "approximateMs": {
                     "label": "Approximation time",
                     "help": "ms. Only for average and max values",
                     "type": "number",
                     "default": 10000,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "applyGpsTimeZoneToSystem": {
                     "label": "Use GPS time zone for system",
                     "type": "checkbox",
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "deleteAisAfter": {
                     "label": "Delete AIS data if older than",
@@ -200,9 +248,11 @@
                     "type": "number",
                     "min": 60,
                     "max": 604800,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "pressureAlertDiff": {
                     "newLine": true,
@@ -211,9 +261,11 @@
                     "type": "number",
                     "min": 1,
                     "max": 50,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "pressureAlertMinutes": {
                     "newLine": true,
@@ -222,9 +274,11 @@
                     "type": "number",
                     "min": 1,
                     "max": 1440,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "_boat": {
                     "newLine": true,
@@ -237,9 +291,11 @@
                     "label": "Name of the boat",
                     "type": "text",
                     "maxLength": 40,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "ownMmsi": {
                     "label": "MMSI",
@@ -248,17 +304,21 @@
                     "validator": "!data.ownMmsi || /^\\d{9}$/.test(data.ownMmsi)",
                     "validatorErrorText": "9 digits",
                     "validatorNoSaveOnError": true,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "ownCallSign": {
                     "label": "Call sign",
                     "type": "text",
                     "maxLength": 12,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "boatType": {
                     "newLine": true,
@@ -278,9 +338,11 @@
                             "label": "Motor boat"
                         }
                     ],
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "boatHull": {
                     "label": "Hull",
@@ -299,49 +361,126 @@
                             "label": "Catamaran"
                         }
                     ],
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "boatLength": {
                     "newLine": true,
                     "label": "Length of the boat",
                     "type": "number",
-                    "min": 0,
+                    "min": -0.001,
                     "max": 100,
-                    "step": 0.1,
                     "unit": "m",
+                    "xs": 12,
                     "sm": 12,
                     "md": 4,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "boatBeam": {
                     "label": "Beam of the boat",
                     "type": "number",
-                    "min": 0,
+                    "min": -0.001,
                     "max": 100,
-                    "step": 0.1,
                     "unit": "m",
+                    "xs": 12,
                     "sm": 12,
                     "md": 4,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "boatDraft": {
                     "label": "Draft of the boat",
                     "type": "number",
-                    "min": 0,
+                    "min": -0.001,
                     "max": 100,
-                    "step": 0.1,
                     "unit": "m",
+                    "xs": 12,
                     "sm": 12,
                     "md": 4,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "_boatHelp": {
                     "newLine": true,
                     "type": "staticText",
                     "text": "own_ship_help",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_route": {
+                    "newLine": true,
+                    "type": "header",
+                    "text": "Route and track",
+                    "size": 4,
                     "sm": 12
+                },
+                "routeDepth": {
+                    "newLine": true,
+                    "label": "Needed depth for the route planner",
+                    "help": "route_depth_help",
+                    "type": "number",
+                    "min": -0.001,
+                    "max": 100,
+                    "unit": "m",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "routeSpeed": {
+                    "label": "Speed for the route planner",
+                    "help": "route_speed_help",
+                    "type": "number",
+                    "min": 0.1,
+                    "max": 100,
+                    "unit": "kn",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "trackDays": {
+                    "label": "Keep recorded tracks",
+                    "help": "track_days_help",
+                    "type": "number",
+                    "min": 0,
+                    "max": 10000,
+                    "unit": "days",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_chartPlotter": {
+                    "newLine": true,
+                    "type": "header",
+                    "text": "Chart plotter",
+                    "size": 4,
+                    "sm": 12
+                },
+                "visionInstance": {
+                    "label": "Camera (marine-vision)",
+                    "help": "vision_instance_help",
+                    "type": "instance",
+                    "adapter": "marine-vision",
+                    "all": true,
+                    "allowDeactivate": true,
+                    "default": "*",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
                 }
             }
         },
@@ -353,7 +492,11 @@
                     "label": "Enable SignalK server",
                     "type": "checkbox",
                     "default": false,
-                    "sm": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "signalKPort": {
                     "label": "HTTP/WebSocket port",
@@ -362,9 +505,11 @@
                     "min": 1,
                     "max": 65535,
                     "default": 3000,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 4,
+                    "xl": 4,
                     "disabled": "!data.signalKEnabled"
                 },
                 "signalKBidirectional": {
@@ -372,9 +517,11 @@
                     "help": "Accept PUT/update deltas and inject them as PGNs (autopilot commands, simulated environment)",
                     "type": "checkbox",
                     "default": true,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 4,
+                    "xl": 4,
                     "disabled": "!data.signalKEnabled"
                 }
             }
@@ -382,6 +529,7 @@
         "autopilot": {
             "type": "panel",
             "label": "Autopilot",
+            "hidden": "data.type === 'orca'",
             "items": {
                 "announceSrc": {
                     "label": "Source address (CAN)",
@@ -390,9 +538,11 @@
                     "min": 1,
                     "max": 251,
                     "default": 7,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
-                    "lg": 4
+                    "lg": 4,
+                    "xl": 4
                 },
                 "announceDevice": {
                     "newLine": true,
@@ -400,7 +550,11 @@
                     "help": "Periodically broadcast Address Claim (PGN 60928), Product Information (PGN 126996), and a Raymarine-style Device Identification (PGN 126720). Required by some autopilots before they accept group-function commands like Pilot Wind Datum.",
                     "type": "checkbox",
                     "default": false,
-                    "sm": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "announceUniqueNumber": {
                     "newLine": true,
@@ -410,9 +564,11 @@
                     "min": 1,
                     "max": 2097151,
                     "default": 12345,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 4,
+                    "xl": 4,
                     "disabled": "!data.announceDevice"
                 },
                 "announceManufacturerCode": {
@@ -422,9 +578,11 @@
                     "min": 0,
                     "max": 2047,
                     "default": 2046,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 4,
+                    "xl": 4,
                     "disabled": "!data.announceDevice"
                 },
                 "announceProductCode": {
@@ -434,9 +592,11 @@
                     "min": 0,
                     "max": 65535,
                     "default": 49153,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 4,
+                    "xl": 4,
                     "disabled": "!data.announceDevice"
                 },
                 "announceModelId": {
@@ -444,9 +604,11 @@
                     "type": "text",
                     "default": "ioBroker.nmea",
                     "maxLength": 32,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 4,
+                    "xl": 4,
                     "disabled": "!data.announceDevice"
                 },
                 "announceRaymarineDeviceId": {
@@ -457,9 +619,11 @@
                     "min": 0,
                     "max": 255,
                     "default": 3,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 4,
+                    "xl": 4,
                     "disabled": "!data.announceDevice"
                 }
             }
@@ -467,21 +631,28 @@
         "simulate": {
             "type": "panel",
             "label": "Simulate",
+            "hidden": "data.type === 'orca'",
             "items": {
                 "simulationEnabled": {
                     "label": "Enabled",
                     "type": "checkbox",
                     "default": false,
-                    "sm": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "combinedEnvironment": {
                     "label": "Combined environment",
                     "help": "If enabled, temperature, humidity and pressure are sent together in the deprecated combined PGN 130311 instead of the separate PGNs (130316/130313/130314). Leave off so modern plotters such as Raymarine display them.",
                     "type": "checkbox",
                     "default": false,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 3,
+                    "xl": 3,
                     "disabled": "!data.simulationEnabled"
                 },
                 "simulateAddress": {
@@ -491,9 +662,11 @@
                     "min": 1,
                     "max": 252,
                     "default": 204,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 3,
+                    "xl": 3,
                     "hidden": "data.type === 'ydwg'",
                     "disabled": "!data.simulationEnabled"
                 },
@@ -519,14 +692,22 @@
                 "_substituteHelp": {
                     "type": "staticText",
                     "text": "substitute_help",
-                    "sm": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "substituteEnabled": {
                     "newLine": true,
                     "label": "Use substitute values",
                     "type": "checkbox",
                     "default": false,
-                    "sm": 12
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "substituteTimeout": {
                     "newLine": true,
@@ -536,9 +717,11 @@
                     "min": 3,
                     "max": 3600,
                     "default": 10,
+                    "xs": 12,
                     "sm": 12,
                     "md": 6,
                     "lg": 4,
+                    "xl": 4,
                     "hidden": "!data.substituteEnabled"
                 },
                 "substitute": {
@@ -546,7 +729,11 @@
                     "type": "table",
                     "label": "Sources of the substitute values",
                     "help": "substitute_order",
+                    "xs": 12,
                     "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
                     "hidden": "!data.substituteEnabled",
                     "items": [
                         {
@@ -556,6 +743,14 @@
                             "width": "22%",
                             "default": "windSpeed",
                             "options": [
+                                {
+                                    "label": "Apparent wind speed",
+                                    "value": "windSpeedApparent"
+                                },
+                                {
+                                    "label": "Apparent wind angle",
+                                    "value": "windAngleApparent"
+                                },
                                 {
                                     "label": "True wind speed",
                                     "value": "windSpeed"
@@ -591,7 +786,12 @@
                             ]
                         },
                         {
-                            "type": "objectId",
+                            "type": "custom",
+                            "url": "custom/customComponents.js",
+                            "name": "ConfigCustomNmeaSet/Components/ObjectIdComponent",
+                            "guiApi": 2,
+                            "bundlerType": "module",
+                            "i18n": true,
                             "attr": "oid",
                             "title": "State",
                             "width": "44%",
@@ -668,7 +868,12 @@
                     "newLine": true,
                     "label": "Auxiliary position state",
                     "help": "Optional foreign state that provides the boat position for the anchor alarm. Accepts 'lat;lon' / 'lat,lon' strings or JSON {lat, lon}. Leave empty to use the NMEA GNSS position",
-                    "type": "objectId",
+                    "type": "custom",
+                    "url": "custom/customComponents.js",
+                    "name": "ConfigCustomNmeaSet/Components/ObjectIdComponent",
+                    "guiApi": 2,
+                    "bundlerType": "module",
+                    "i18n": true,
                     "default": "",
                     "sm": 12,
                     "md": 6
@@ -677,7 +882,12 @@
                     "newLine": true,
                     "label": "Chain length state",
                     "help": "Foreign state holding the currently deployed chain length in meters (e.g. from a windlass counter). Drives the anchor-drop tracker: snapshots the drop position when the chain pays out, then a 'bottom reached' position when chain length ≈ water depth",
-                    "type": "objectId",
+                    "type": "custom",
+                    "url": "custom/customComponents.js",
+                    "name": "ConfigCustomNmeaSet/Components/ObjectIdComponent",
+                    "guiApi": 2,
+                    "bundlerType": "module",
+                    "i18n": true,
                     "default": "",
                     "sm": 12,
                     "md": 6
@@ -687,11 +897,16 @@
                     "label": "Notification instance",
                     "help": "If set, the adapter will create notifications with this instance when the anchor is dropped or lifted",
                     "type": "instance",
-                    "adapters": ["telegram", "pushover"],
-                    "min": 0,
-                    "default": 0,
+                    "adapters": [
+                        "telegram",
+                        "pushover"
+                    ],
+                    "default": "",
+                    "xs": 12,
                     "sm": 12,
-                    "md": 6
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6
                 }
             }
         }

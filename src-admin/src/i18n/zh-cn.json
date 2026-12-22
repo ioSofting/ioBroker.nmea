@@ -17,5 +17,16 @@
   "custom_nmea_current": "已发送到 NMEA",
   "custom_nmea_current_na": "无值",
   "custom_nmea_tank_instance_dup": "⚠ 此实例已被同类型的另一个传感器使用——绘图仪可能会合并它们。",
-  "custom_nmea_reorder": "拖动以重新排序"
+  "custom_nmea_reorder": "拖动以重新排序",
+  "custom_nmea_oid_ack": "已确认",
+  "custom_nmea_oid_from": "来源",
+  "custom_nmea_oid_last_change": "最后更改",
+  "custom_nmea_oid_last_update": "最后更新",
+  "custom_nmea_oid_no": "否",
+  "custom_nmea_oid_no_state": "不是状态 (%s)",
+  "custom_nmea_oid_no_value": "尚无值",
+  "custom_nmea_oid_not_found": "未找到对象",
+  "custom_nmea_oid_raw_value": "原始值",
+  "custom_nmea_oid_value": "值",
+  "custom_nmea_oid_yes": "是"
 }

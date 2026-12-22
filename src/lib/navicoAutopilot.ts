@@ -28,7 +28,7 @@ export default class NavicoAutoPilot extends AutoPilot {
     }
 
     onStateChange(id: string, state?: ioBroker.State | null): void {
-        if (state) {
+        if (state && !this.dropCommand(id, state)) {
             if (id.endsWith('simnetAutopilotAngle.mode') && state.ack) {
                 if (this.currentMode !== state.val || this.modeToConfirm) {
                     this.modeToConfirm = false;

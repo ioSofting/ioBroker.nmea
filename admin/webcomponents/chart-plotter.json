@@ -409,7 +409,7 @@
             "trackHours": {
                 "type": "number",
                 "min": 0,
-                "max": 72,
+                "max": 720,
                 "default": 4,
                 "label": {
                     "en": "Track (h)",
@@ -425,17 +425,17 @@
                     "zh-cn": "航迹（小时）"
                 },
                 "help": {
-                    "en": "The way of the last hours. The default history instance has it if it logs latitude and longitude of gnssPositionData. 0: none.",
-                    "de": "Der Weg der letzten Stunden. Die Standard-History-Instanz kennt ihn, wenn sie Breite und Länge von gnssPositionData aufzeichnet. 0: keiner.",
-                    "ru": "Путь за последние часы. Он есть в экземпляре истории по умолчанию, если тот записывает широту и долготу gnssPositionData. 0: нет.",
-                    "pt": "O caminho das últimas horas. A instância de histórico predefinida tem-no se registar latitude e longitude de gnssPositionData. 0: nenhum.",
-                    "nl": "De weg van de laatste uren. De standaard history-instantie heeft hem als ze breedte en lengte van gnssPositionData logt. 0: geen.",
-                    "fr": "Le chemin des dernières heures. L'instance d'historique par défaut le connaît si elle enregistre la latitude et la longitude de gnssPositionData. 0 : aucun.",
-                    "it": "Il percorso delle ultime ore. L'istanza di storico predefinita lo ha se registra latitudine e longitudine di gnssPositionData. 0: nessuno.",
-                    "es": "El camino de las últimas horas. La instancia de historial predeterminada lo tiene si registra latitud y longitud de gnssPositionData. 0: ninguno.",
-                    "pl": "Droga z ostatnich godzin. Domyślna instancja historii ma ją, jeśli zapisuje szerokość i długość z gnssPositionData. 0: brak.",
-                    "uk": "Шлях за останні години. Він є в екземплярі історії за замовчуванням, якщо той записує широту й довготу gnssPositionData. 0: немає.",
-                    "zh-cn": "最近几小时的航迹。默认历史实例记录 gnssPositionData 的纬度和经度时可用。0：不显示。"
+                    "en": "The way of the last hours, in the colors of the speed. The adapter records it. 0: none.",
+                    "de": "Der Weg der letzten Stunden, in den Farben der Geschwindigkeit. Der Adapter zeichnet ihn auf. 0: keiner.",
+                    "ru": "Путь за последние часы, цвет показывает скорость. Его записывает адаптер. 0: не показывать.",
+                    "pt": "O rasto das últimas horas, nas cores da velocidade. O adaptador grava-o. 0: nenhum.",
+                    "nl": "De weg van de laatste uren, in de kleuren van de snelheid. De adapter neemt hem op. 0: geen.",
+                    "fr": "La trace des dernières heures, dans les couleurs de la vitesse. L'adaptateur l'enregistre. 0 : aucune.",
+                    "it": "La traccia delle ultime ore, nei colori della velocità. La registra l'adattatore. 0: nessuna.",
+                    "es": "La estela de las últimas horas, en los colores de la velocidad. La graba el adaptador. 0: ninguna.",
+                    "pl": "Ślad z ostatnich godzin, w kolorach prędkości. Zapisuje go adapter. 0: brak.",
+                    "uk": "Шлях за останні години, колір показує швидкість. Його записує адаптер. 0: не показувати.",
+                    "zh-cn": "最近几小时的航迹，颜色表示速度。由适配器记录。0：不显示。"
                 }
             },
             "showWind": {
@@ -567,17 +567,17 @@
                     "zh-cn": "圆形仪表"
                 },
                 "help": {
-                    "en": "What the dial shows first. A touch on it switches between wind and autopilot.",
-                    "de": "Was das Rundinstrument zuerst zeigt. Ein Tippen darauf wechselt zwischen Wind und Autopilot.",
-                    "ru": "Что круглый прибор показывает сначала. Касание переключает между ветром и автопилотом.",
-                    "pt": "O que o mostrador apresenta primeiro. Um toque nele alterna entre vento e piloto automático.",
-                    "nl": "Wat het ronde instrument eerst toont. Een tik erop wisselt tussen wind en stuurautomaat.",
-                    "fr": "Ce que le cadran affiche d'abord. Un toucher dessus bascule entre vent et pilote automatique.",
-                    "it": "Che cosa mostra per primo il quadrante. Un tocco passa dal vento al pilota automatico e viceversa.",
-                    "es": "Lo que la esfera muestra primero. Un toque alterna entre viento y piloto automático.",
-                    "pl": "Co tarcza pokazuje najpierw. Dotknięcie przełącza między wiatrem a autopilotem.",
-                    "uk": "Що круглий прилад показує спочатку. Дотик перемикає між вітром і автопілотом.",
-                    "zh-cn": "圆形仪表最先显示的内容。触摸可在风和自动驾驶仪之间切换。"
+                    "en": "What the dial shows first. A touch on it switches between wind and autopilot. Without an autopilot that is switched on always the wind.",
+                    "de": "Was das Rundinstrument zuerst zeigt. Ein Tippen darauf wechselt zwischen Wind und Autopilot. Ohne eingeschalteten Autopiloten immer der Wind.",
+                    "ru": "Что круглый прибор показывает сначала. Касание переключает между ветром и автопилотом. Без включённого автопилота всегда ветер.",
+                    "pt": "O que o mostrador apresenta primeiro. Um toque nele alterna entre vento e piloto automático. Sem um piloto automático ligado, sempre o vento.",
+                    "nl": "Wat het ronde instrument eerst toont. Een tik erop wisselt tussen wind en stuurautomaat. Zonder ingeschakelde stuurautomaat altijd de wind.",
+                    "fr": "Ce que le cadran affiche d'abord. Un toucher dessus bascule entre vent et pilote automatique. Sans pilote automatique allumé, toujours le vent.",
+                    "it": "Che cosa mostra per primo il quadrante. Un tocco passa dal vento al pilota automatico e viceversa. Senza un pilota automatico acceso sempre il vento.",
+                    "es": "Lo que la esfera muestra primero. Un toque alterna entre viento y piloto automático. Sin un piloto automático encendido, siempre el viento.",
+                    "pl": "Co tarcza pokazuje najpierw. Dotknięcie przełącza między wiatrem a autopilotem. Bez włączonego autopilota zawsze wiatr.",
+                    "uk": "Що круглий прилад показує спочатку. Дотик перемикає між вітром і автопілотом. Без увімкненого автопілота завжди вітер.",
+                    "zh-cn": "圆形仪表最先显示的内容。触摸可在风和自动驾驶仪之间切换。没有开启的自动驾驶仪时始终显示风。"
                 }
             },
             "compact": {

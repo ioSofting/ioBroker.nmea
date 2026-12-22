@@ -19,7 +19,17 @@ import { Hint } from './Hint';
 import { NAMES } from './names';
 import { AngleUnwrapper, angularDiff, formatNum, normDeg, pad3 } from './nautic';
 import { NmeaElement } from './NmeaElement';
-import { CX, CY, MODES, PILOT_DIAL_CSS, PilotDial, type PilotValues } from './pilotDial';
+import {
+    CX,
+    CY,
+    getPilotCommand,
+    getStepLabel,
+    MODES,
+    PILOT_DIAL_CSS,
+    PILOT_STEPS,
+    PilotDial,
+    type PilotValues,
+} from './pilotDial';
 
 /** A drag to a new heading further than this must be confirmed */
 const LARGE_DELTA_DEG = 20;
@@ -226,15 +236,6 @@ class NmeaAutopilotElement extends NmeaElement<AutopilotSettings> {
         }
     }
 
-    #adjust(mode: number | null, delta: -10 | -1 | 1 | 10): void {
-        if (mode === 2) {
-            // Wind mode: the wind angle by this many degrees
-            this.#write('autoPilot.windAngleChange', delta);
-        } else {
-            this.#write(`autoPilot.heading${delta > 0 ? 'Plus' : 'Minus'}${Math.abs(delta)}`, true);
-        }
-    }
-
     /** The bow-relative angle of a pointer on the dial, 0 = bow, clockwise */
     static #pointerAngle(e: PointerEvent<SVGSVGElement>): number | null {
         const svg = e.currentTarget;
@@ -427,7 +428,6 @@ class NmeaAutopilotElement extends NmeaElement<AutopilotSettings> {
     #renderPilot(tile: boolean): JSX.Element {
         const values = this.#getValues();
         const { mode } = values;
-        const adjustDisabled = mode === null || mode === 0 || mode === 3;
         const comma = this.isFloatComma;
         return (
             <div className="ap">
@@ -466,17 +466,20 @@ class NmeaAutopilotElement extends NmeaElement<AutopilotSettings> {
                         })}
                     </div>
                     <div className="group">
-                        {([-10, -1, 1, 10] as const).map(delta => (
-                            <button
-                                key={delta}
-                                type="button"
-                                className="btn"
-                                disabled={adjustDisabled}
-                                onClick={() => this.#adjust(mode, delta)}
-                            >
-                                {delta > 0 ? `+${delta}` : `−${-delta}`}
-                            </button>
-                        ))}
+                        {PILOT_STEPS.map(step => {
+                            const command = getPilotCommand(mode, step);
+                            return (
+                                <button
+                                    key={step}
+                                    type="button"
+                                    className="btn"
+                                    disabled={!command}
+                                    onClick={() => command && this.#write(`autoPilot.${command.id}`, command.val)}
+                                >
+                                    {getStepLabel(step)}
+                                </button>
+                            );
+                        })}
                     </div>
                     <div className="speeds">
                         <div className="stw">

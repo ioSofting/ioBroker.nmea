@@ -284,9 +284,12 @@ export function beaufort(knots: number | null): number | null {
 /** The drop of the wind has its full size from this wind speed on, kn */
 const FULL_DROP_KN = 40;
 
+/** From the tip of the drop to the middle of its round part, in radii */
+const DROP_LENGTH = 2.15;
+
 /**
- * The drop of the wind at the boat, for a wind from the north: it lies above the boat, its tip points down at it. It is
- * a little larger in a strong wind.
+ * The drop of the wind at the boat, for a wind from the north: it lies above the boat, its tip points down at it. Its
+ * sides are straight. It is a little larger in a strong wind.
  *
  * @param knots the wind speed; without one the drop is as small as in a calm
  * @param gap from the middle of the boat to the tip
@@ -295,11 +298,13 @@ const FULL_DROP_KN = 40;
 export function windDrop(knots: number | null, gap: number): { path: string; radius: number; center: number } {
     const force = Math.min(Math.max(knots || 0, 0), FULL_DROP_KN) / FULL_DROP_KN;
     const radius = 20 + 4 * force;
-    const center = gap + 2.15 * radius;
+    const center = gap + DROP_LENGTH * radius;
     const at = (x: number, y: number): string => `${(x * radius).toFixed(2)} ${(-gap - y * radius).toFixed(2)}`;
-    // both flanks are slightly hollow at the tip and run smoothly into the circle
+    // the sides are the tangents from the tip to the circle, so they run into it without a corner
+    const x = Math.sqrt(1 - 1 / DROP_LENGTH ** 2);
+    const y = DROP_LENGTH - 1 / DROP_LENGTH;
     return {
-        path: `M ${at(0, 0)} C ${at(0.2, 0.75)} ${at(1, 1.3)} ${at(1, 2.15)} A ${radius} ${radius} 0 0 0 ${at(-1, 2.15)} C ${at(-1, 1.3)} ${at(-0.2, 0.75)} ${at(0, 0)} Z`,
+        path: `M ${at(0, 0)} L ${at(x, y)} A ${radius} ${radius} 0 1 0 ${at(-x, y)} Z`,
         radius,
         center,
     };

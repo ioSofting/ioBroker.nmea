@@ -7,5 +7,6 @@
   "pressureAlarm": "Тиск падає на %s мбар у %s",
   "Substitute values": "Замісні значення",
   "Substitute values are used": "Використовуються замісні значення",
-  "Values that the bus does not deliver": "Значення, які шина не передає"
+  "Values that the bus does not deliver": "Значення, які шина не передає",
+  "Orca Core connected": "Orca Core підключено"
 }
