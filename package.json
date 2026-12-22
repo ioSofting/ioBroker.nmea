@@ -34,7 +34,7 @@
     "@iobroker/vis-2-widgets-testing": "^2.0.1",
     "@types/node": "^22.20.8",
     "@types/ws": "^8.18.2",
-    "typescript": "~6.0.3",
+    "typescript": "~7.0.2",
     "@iobroker/web-components": "^0.8.0"
   },
   "bugs": {
