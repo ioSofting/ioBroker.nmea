@@ -16,7 +16,7 @@
   ],
   "dependencies": {
     "@canboat/canboatjs": "^3.20.0",
-    "@canboat/ts-pgns": "^1.11.18",
+    "@canboat/ts-pgns": "^5.0.0",
     "@iobroker/adapter-core": "^3.4.3",
     "geo-tz": "^8.1.11",
     "moment": "^2.31.0",
