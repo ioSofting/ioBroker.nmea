@@ -262,6 +262,28 @@ export function closestApproach(own: Motion, target: Motion): Approach {
     };
 }
 
+/**
+ * Where the two ships are when they come closest, `minutes` from now (the TCPA of {@link closestApproach}): the line
+ * between the two places is the CPA.
+ *
+ * @param own the own boat
+ * @param target the other ship, at its last report
+ * @param minutes the time to the closest approach
+ * @param ageHours how old the last report of the other ship is: it moved on since
+ */
+export function approachPoints(
+    own: Motion,
+    target: Motion,
+    minutes: number,
+    ageHours = 0,
+): { own: { lat: number; lon: number }; other: { lat: number; lon: number } } {
+    const hours = minutes / 60;
+    return {
+        own: movePoint(own.lat, own.lon, own.cog || 0, (own.sog || 0) * hours * M_PER_NM),
+        other: movePoint(target.lat, target.lon, target.cog || 0, (target.sog || 0) * (hours + ageHours) * M_PER_NM),
+    };
+}
+
 /** A point of the Web Mercator map, the whole world is 0..1 in both directions */
 export function toMercator(lat: number, lon: number): { x: number; y: number } {
     const sin = Math.sin(Math.max(-85, Math.min(85, lat)) * DEG_TO_RAD);

@@ -108,8 +108,10 @@ describe('Chart plotter: navigation', () => {
 describe('Chart plotter: closest approach', () => {
     let closestApproach;
     let movePoint;
+    let approachPoints;
+    let haversine;
     before(async () => {
-        ({ closestApproach, movePoint } = await import(`${SRC}/nautic.ts`));
+        ({ closestApproach, movePoint, approachPoints, haversine } = await import(`${SRC}/nautic.ts`));
     });
 
     const own = { lat: 54.5, lon: 10.2, cog: 0, sog: 6 };
@@ -154,6 +156,27 @@ describe('Chart plotter: closest approach', () => {
         );
         near(approach.distance, 1.2, 0.01, 'distance');
         near(approach.cpa, 0, 0.001, 'CPA');
+    });
+
+    it('draws the CPA between the two places where the ships come closest', () => {
+        const target = { ...movePoint(own.lat, own.lon, 90, 3 * NM), cog: 270, sog: 6 };
+        const approach = closestApproach(own, target);
+        const at = approachPoints(own, target, approach.tcpa);
+        near(haversine(at.own.lat, at.own.lon, at.other.lat, at.other.lon) / NM, approach.cpa, 0.005, 'CPA');
+        // 15 min at 6 kn
+        near(haversine(own.lat, own.lon, at.own.lat, at.own.lon) / NM, 1.5, 0.005, 'way of the boat');
+    });
+
+    it('lets a ship of an old report go on to where it comes closest', () => {
+        // reported 6 min ago 3 NM to the east: by now it is 0.6 NM nearer
+        const reported = { ...movePoint(own.lat, own.lon, 90, 3 * NM), cog: 270, sog: 6 };
+        const now = { ...movePoint(own.lat, own.lon, 90, 2.4 * NM), cog: 270, sog: 6 };
+        const approach = closestApproach(own, now);
+        const at = approachPoints(own, reported, approach.tcpa, 0.1);
+        near(haversine(at.own.lat, at.own.lon, at.other.lat, at.other.lon) / NM, approach.cpa, 0.005, 'CPA');
+        // a boat at anchor stays where it is
+        const still = approachPoints({ ...own, cog: null, sog: 0 }, now, 10);
+        near(haversine(own.lat, own.lon, still.own.lat, still.own.lon), 0, 0.001, 'at anchor');
     });
 });
 

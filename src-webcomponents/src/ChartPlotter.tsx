@@ -57,6 +57,7 @@ import { MapTiles, TILE_SOURCES, type TileSource } from './MapTiles';
 import {
     AngleUnwrapper,
     type Approach,
+    approachPoints,
     beaufort,
     bearingTo,
     type Box,
@@ -66,6 +67,7 @@ import {
     formatCoordinate,
     formatNum,
     haversine,
+    LABEL_HEIGHT,
     LABEL_PLACES,
     M_PER_NM,
     movePoint,
@@ -140,6 +142,8 @@ const FOLLOW_RADIUS = 24;
 const MAX_LABELS = 40;
 /** Size of the names of the ships, px */
 const NAME_SIZE = 12;
+/** Radius of the ring around a ship that comes too close, px */
+const RISK_RING = 20;
 /** Values of the history, the newest: at one position per second almost three hours */
 const MAX_HISTORY = 10_000;
 /** Points of the track that are drawn */
@@ -1749,6 +1753,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         colors: ChartColors,
         boat: Pixel | null,
         wind: { drop: JSX.Element; covers: Box[] } | null,
+        approaches: Box[],
     ): JSX.Element | null {
         this.#drawnShips = [];
         if (!this.#isLayerOn('ais')) {
@@ -1758,9 +1763,24 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         const visible = ships
             .map(ship => ({ ...ship, at: view.toScreen(ship.target) }))
             .filter(({ at }) => at.x > -60 && at.y > -60 && at.x < view.w + 60 && at.y < view.h + 60);
+        // a ship that comes too close: when and how close, below its ring
+        const comma = this.isFloatComma;
+        const closest = new Map<string, { text: string; box: Box }>();
+        for (const { target, risk, approach, at } of visible) {
+            if (risk && approach?.tcpa) {
+                const text = `CPA ${formatDistance(approach.cpa, comma)} · ${formatMinutes(approach.tcpa)}`;
+                const width = textWidth(text, NAME_SIZE) * 1.08;
+                closest.set(target.mmsi, {
+                    text,
+                    box: { x: at.x - width / 2, y: at.y + RISK_RING + 3, w: width, h: LABEL_HEIGHT },
+                });
+            }
+        }
         const names = this.#placeNames(view, visible, selected, [
             ...(boat ? [{ x: boat.x - 16, y: boat.y - 16, w: 32, h: 32 }] : []),
             ...(wind?.covers ?? []),
+            ...approaches,
+            ...[...closest.values()].map(({ box }) => box),
         ]);
         // boats side by side: only the first one gets its picture, the others are dots
         const pictures: Pixel[] = [];
@@ -1775,17 +1795,21 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         const drawn: JSX.Element[] = [];
         const dangerous: JSX.Element[] = [];
         // the most urgent one last, on top of the others
-        for (const { target, risk, at } of visible.reverse()) {
+        for (const { target, risk, approach, at } of visible.reverse()) {
             this.#drawnShips.push({ mmsi: target.mmsi, at });
             const name = LABEL_PLACES[names.get(target.mmsi) ?? -1];
+            const below = closest.get(target.mmsi);
             const isShip = target.cls !== 'AtoN' && target.cls !== 'SAR';
             const color = risk ? DANGER : target.cls === 'AtoN' ? colors.aton : colors.ais;
             const moving = target.sog >= MIN_SPEED && Number.isFinite(target.cog);
             const direction = Number.isFinite(target.heading) ? target.heading : moving ? target.cog : null;
+            // the line of a ship that comes close reaches past the place where it comes closest
+            const tcpa = (risk || target.mmsi === selected) && approach?.tcpa;
+            const hours = tcpa
+                ? Math.max(this.#vectorHours, (tcpa / 60 + this.#ageHours(target)) * 1.25)
+                : this.#vectorHours;
             const to = moving
-                ? view.toScreen(
-                      movePoint(target.lat, target.lon, target.cog, target.sog * this.#vectorHours * M_PER_NM),
-                  )
+                ? view.toScreen(movePoint(target.lat, target.lon, target.cog, target.sog * hours * M_PER_NM))
                 : null;
             (risk ? dangerous : drawn).push(
                 <g key={target.mmsi}>
@@ -1803,7 +1827,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                         {risk || target.mmsi === selected ? (
                             <circle
                                 className={risk ? 'risk' : undefined}
-                                r={20}
+                                r={RISK_RING}
                                 fill="none"
                                 stroke={risk ? DANGER : colors.ink}
                                 strokeWidth={2.5}
@@ -1836,6 +1860,18 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                                 fontWeight={risk ? 700 : 400}
                             >
                                 {this.#getShipName(target)}
+                            </text>
+                        ) : null}
+                        {below ? (
+                            <text
+                                y={RISK_RING + 14}
+                                textAnchor="middle"
+                                fill={DANGER}
+                                stroke={colors.halo}
+                                fontSize={NAME_SIZE}
+                                fontWeight={700}
+                            >
+                                {below.text}
                             </text>
                         ) : null}
                     </g>
@@ -2040,8 +2076,8 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         );
     }
 
-    /** The point that was tapped, or where the ship that was tapped comes closest */
-    #renderSelection(view: ChartView, boat: Boat, ships: Ship[], colors: ChartColors): JSX.Element | null {
+    /** The point that was tapped: a cross, a dashed line from the boat to it */
+    #renderSelection(view: ChartView, boat: Boat, colors: ChartColors): JSX.Element | null {
         const selection = this.#selection;
         if (selection?.kind === 'point') {
             const at = view.toScreen(selection);
@@ -2068,44 +2104,109 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                 </g>
             );
         }
-        const ship = selection?.kind === 'ship' && ships.find(s => s.target.mmsi === selection.mmsi);
-        const tcpa = ship ? ship.approach?.tcpa : null;
-        if (!ship || !tcpa || !boat.pos) {
-            return null;
+        return null;
+    }
+
+    /** How old the last report of a ship is, hours */
+    #ageHours(target: AisTarget): number {
+        return Math.max(0, this.#now - target.lastSeen) / 3_600_000;
+    }
+
+    /**
+     * Where the ships that come too close, and the selected one, come closest to the boat, if both keep course and
+     * speed: a dashed line between the two places with the distance on it, and a thin line from the boat to its place.
+     * `covers`: where the distances stand, for the names of the ships.
+     */
+    #renderApproaches(
+        view: ChartView,
+        boat: Boat,
+        ships: Ship[],
+        colors: ChartColors,
+    ): { lines: JSX.Element | null; covers: Box[] } {
+        const covers: Box[] = [];
+        if (!this.#isLayerOn('ais') || !boat.pos) {
+            return { lines: null, covers };
         }
-        const { target } = ship;
-        const age = Math.max(0, this.#now - target.lastSeen) / 3_600_000;
-        const own = view.toScreen(
-            movePoint(boat.pos.lat, boat.pos.lon, boat.cog ?? 0, (boat.sog ?? 0) * (tcpa / 60) * M_PER_NM),
-        );
-        const other = view.toScreen(
-            movePoint(target.lat, target.lon, target.cog || 0, target.sog * (tcpa / 60 + age) * M_PER_NM),
-        );
-        return (
-            <g
-                stroke={ship.risk ? DANGER : colors.ink}
-                fill={colors.halo}
-                strokeWidth={2}
-            >
-                <line
-                    x1={own.x}
-                    y1={own.y}
-                    x2={other.x}
-                    y2={other.y}
-                    strokeDasharray="4 4"
-                />
-                <circle
-                    cx={own.x}
-                    cy={own.y}
-                    r={5}
-                />
-                <circle
-                    cx={other.x}
-                    cy={other.y}
-                    r={5}
-                />
-            </g>
-        );
+        const selected = this.#selection?.kind === 'ship' ? this.#selection.mmsi : '';
+        const from = view.toScreen(boat.pos);
+        const comma = this.isFloatComma;
+        const lines: JSX.Element[] = [];
+        // the most urgent one last, on top of the others
+        for (const { target, approach, risk } of [...ships].reverse()) {
+            const tcpa = approach?.tcpa;
+            if (!tcpa || (!risk && target.mmsi !== selected)) {
+                continue;
+            }
+            const points = approachPoints(
+                { ...boat.pos, cog: boat.cog, sog: boat.sog },
+                target,
+                tcpa,
+                this.#ageHours(target),
+            );
+            const own = view.toScreen(points.own);
+            const other = view.toScreen(points.other);
+            const color = risk ? DANGER : colors.ink;
+            const text = formatDistance(approach.cpa, comma);
+            const width = textWidth(text, NAME_SIZE) * 1.08;
+            const mid = { x: (own.x + other.x) / 2, y: (own.y + other.y) / 2 };
+            // on a short line the distance would cover the two places: it stands below the ship anyway
+            const isLabeled = risk && Math.hypot(other.x - own.x, other.y - own.y) > width + 24;
+            if (isLabeled) {
+                covers.push({ x: mid.x - width / 2, y: mid.y - LABEL_HEIGHT / 2, w: width, h: LABEL_HEIGHT });
+            }
+            lines.push(
+                <g key={target.mmsi}>
+                    {Math.hypot(own.x - from.x, own.y - from.y) > 6 ? (
+                        <line
+                            x1={from.x}
+                            y1={from.y}
+                            x2={own.x}
+                            y2={own.y}
+                            stroke={colors.cog}
+                            strokeWidth={1.5}
+                            strokeDasharray="2 4"
+                        />
+                    ) : null}
+                    <g
+                        stroke={color}
+                        fill={colors.halo}
+                        strokeWidth={2}
+                    >
+                        <line
+                            x1={own.x}
+                            y1={own.y}
+                            x2={other.x}
+                            y2={other.y}
+                            strokeDasharray="6 4"
+                        />
+                        <circle
+                            cx={own.x}
+                            cy={own.y}
+                            r={5}
+                        />
+                        <circle
+                            cx={other.x}
+                            cy={other.y}
+                            r={5}
+                        />
+                    </g>
+                    {isLabeled ? (
+                        <text
+                            x={mid.x}
+                            y={mid.y + 4}
+                            textAnchor="middle"
+                            fill={color}
+                            stroke={colors.halo}
+                            fontSize={NAME_SIZE}
+                            fontWeight={700}
+                        >
+                            {text}
+                        </text>
+                    ) : null}
+                </g>,
+            );
+        }
+        return { lines: lines.length ? <g>{lines}</g> : null, covers };
     }
 
     /** North and the direction the wind blows to; a tap turns the chart */
@@ -2662,6 +2763,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         const scale = view ? niceBelow((110 * view.metersPerPx) / M_PER_NM) : 0;
         const track = view && this.#makeTrack(view, boat);
         const card = this.#renderCard(boat, ships, seen, nav);
+        const approaches = view && this.#renderApproaches(view, boat, ships, colors);
 
         return (
             <div className={`chart${night ? ' night' : ''}${this.#isPlanning ? ' planning' : ''}`}>
@@ -2702,7 +2804,8 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                                     selected={this.#planned}
                                 />
                             ) : null}
-                            {this.#renderSelection(view, boat, ships, colors)}
+                            {this.#renderSelection(view, boat, colors)}
+                            {approaches?.lines}
                             {this.#renderSeen(view, seen, colors)}
                             {this.#renderShips(
                                 view,
@@ -2710,6 +2813,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                                 colors,
                                 boat.pos && view.toScreen(boat.pos),
                                 this.#renderWindDrop(view, boat, colors),
+                                approaches?.covers ?? [],
                             )}
                             {this.#renderBoat(view, boat, colors)}
                         </>
