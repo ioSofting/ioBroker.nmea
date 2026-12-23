@@ -5,7 +5,7 @@ import type { PGN } from '@canboat/ts-pgns';
 
 import type { NmeaConfig, WritePgnData } from '../types';
 import type { OwnShipInfo } from './ownShip';
-import { registerUsedResource } from './usedResources';
+import { registerUsedResource, type UsedResource } from './usedResources';
 
 interface DeltaValue {
     path: string;
@@ -611,6 +611,15 @@ export class SignalKServer {
         this.serverId = `iobroker-nmea-${randomUUID().slice(0, 8)}`;
     }
 
+    /**
+     * The port of the server, checked before it listens
+     *
+     * @param port the port
+     */
+    usedResource(port: number): UsedResource {
+        return { type: 'tcpPort', data: { port }, label: `Port ${port} of the SignalK server` };
+    }
+
     start(port: number): void {
         if (this.httpServer) {
             return;
@@ -618,10 +627,19 @@ export class SignalKServer {
         this.httpServer = createServer((req, res) => this.handleHttp(req, res));
         this.wss = new WebSocketServer({ server: this.httpServer, path: '/signalk/v1/stream' });
         this.wss.on('connection', (ws, req) => this.handleWs(ws, req));
-        this.httpServer.on('error', err => this.adapter.log.error(`SignalK server error: ${err.message}`));
+        this.httpServer.on('error', (err: NodeJS.ErrnoException) => {
+            if (err.code === 'EADDRINUSE') {
+                this.adapter.log.error(
+                    `SignalK server cannot listen on port ${port}: another program uses it. Choose another port in the settings`,
+                );
+            } else {
+                this.adapter.log.error(`SignalK server error: ${err.message}`);
+            }
+        });
         this.httpServer.listen(port, () => {
             this.adapter.log.info(`SignalK server listening on port ${port}`);
-            void registerUsedResource(this.adapter, 'tcpPort', { port });
+            const { type, data } = this.usedResource(port);
+            void registerUsedResource(this.adapter, type, data);
         });
     }
 

@@ -4,7 +4,7 @@ import type { PGN } from '@canboat/ts-pgns';
 
 import { type NmeaConfig, type PGNMessage } from '../types';
 import { GenericDriver } from './genericDriver';
-import { registerUsedResource } from './usedResources';
+import { registerUsedResource, type UsedResource } from './usedResources';
 
 export default class NGT1 extends GenericDriver {
     private readonly serialPort: string;
@@ -27,7 +27,8 @@ export default class NGT1 extends GenericDriver {
                 // canboatjs reports this when the serial port is open, also again after each reconnect
                 if (!this.usedResourceRegistered) {
                     this.usedResourceRegistered = true;
-                    void registerUsedResource(this.adapter, 'serialPort', { port: this.serialPort });
+                    const { type, data } = this.usedResource();
+                    void registerUsedResource(this.adapter, type, data);
                 }
             } else {
                 this.adapter.log.debug(`NGT1: ${msg}`);
@@ -36,6 +37,14 @@ export default class NGT1 extends GenericDriver {
 
         this.app.setProviderError = (id: string, msg: string) => {
             this.adapter.log.error(`NGT1: ${msg}`);
+        };
+    }
+
+    usedResource(): UsedResource {
+        return {
+            type: 'serialPort',
+            data: { port: this.serialPort },
+            label: `Serial port ${this.serialPort} of the NGT-1`,
         };
     }
 

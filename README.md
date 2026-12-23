@@ -347,6 +347,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 - (@ioSofting) Chart plotter: the route planner takes over the route that a plotter on the bus follows (e.g. a Raymarine Axiom), and opens and saves routes as GPX files for the memory card of a plotter
 - (@ioSofting) Chart plotter: a chart that is moved so that the boat is in the middle again follows the boat again, and the button *Follow the boat* is lit while it follows
 - (@ioSofting) The adapter records the track of the boat with its speed (`track.recording`). The chart plotter shows it in the colors of the speed, for up to 30 days
+- (@ioSofting) Before nmea opens a port, it asks js-controller 8 whether another instance holds it already and names that instance in its own log. If another program holds the port of the SignalK server, the log says so too
 - (@ioSofting) Chart plotter: with the adapter marine-vision it shows the picture of a boat in its data, and the boats without AIS that the camera sees at their estimated position. The instance of marine-vision is chosen in the settings
 - (@ioSofting) Autopilot: the new state `autoPilot.available` tells if it is switched on. The chart plotter shows the autopilot only then, and the rudder only with an angle
 - (@ioSofting) The own values (temperature, humidity, pressure, tanks) are sent once every 2 seconds. Before, every start sent them up to 24 times per second, also after the connection was lost, and a Yacht Devices gateway could hang

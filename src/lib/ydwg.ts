@@ -7,7 +7,7 @@ import type { PGN } from '@canboat/ts-pgns';
 import { type NmeaConfig, type PGNMessage, type WritePgnData } from '../types';
 import { GenericDriver } from './genericDriver';
 import { describeUnknownFrame, payloadFromYdRaw } from './unknownPgn';
-import { registerUsedResource } from './usedResources';
+import { registerUsedResource, type UsedResource } from './usedResources';
 
 export default class YDWG extends GenericDriver {
     private socketTcp: net.Socket | null = null;
@@ -70,6 +70,17 @@ export default class YDWG extends GenericDriver {
         };
     }
 
+    usedResource(): UsedResource | null {
+        // over TCP the adapter only connects to the gateway and occupies no port of its own
+        return this.protocol === 'udp'
+            ? {
+                  type: 'udpPort',
+                  data: { port: this.port, bind: '0.0.0.0' },
+                  label: `UDP port ${this.port} of the YDEN`,
+              }
+            : null;
+    }
+
     reconnect(): void {
         this.connected = false;
         // Else the system goes on sending what was written to the old connection, and it arrives minutes later
@@ -119,7 +130,10 @@ export default class YDWG extends GenericDriver {
             });
             this.socketUdp.bind(this.port, '0.0.0.0', () => {
                 this.adapter.log.debug(`Listening for YDEN-0x UDP packets on ${this.ipAddress}:${this.port}`);
-                void registerUsedResource(this.adapter, 'udpPort', { port: this.port, bind: '0.0.0.0' });
+                const resource = this.usedResource();
+                if (resource) {
+                    void registerUsedResource(this.adapter, resource.type, resource.data);
+                }
             });
             this.socketUdp.on('listening', () => {
                 this.lastMessageTime = Date.now();

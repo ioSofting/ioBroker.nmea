@@ -42,6 +42,7 @@ import OrcaCore, { findOrcaCores } from './lib/orcaCore';
 import { Supplement } from './lib/supplement';
 import type { GenericDriver } from './lib/genericDriver';
 import { SignalKServer } from './lib/signalK';
+import { warnIfUsedByOthers } from './lib/usedResources';
 import { ENGINE_J1939_PGNS, processEngineJ1939 } from './lib/engineJ1939';
 import { AddressClaim } from './lib/addressClaim';
 import { AnchorAlarm } from './lib/anchorAlarm';
@@ -1683,6 +1684,8 @@ export class NmeaAdapter extends Adapter {
             await this.removeAis(this.ownShipInfo.mmsi);
         }
 
+        // before the port is opened: afterwards the system has already decided who gets it
+        await warnIfUsedByOthers(this, this.nmeaDriver?.usedResource());
         this.nmeaDriver?.start();
         this.orcaCore?.start();
 
@@ -1773,6 +1776,7 @@ export class NmeaAdapter extends Adapter {
                 simulateAddress: this.config.simulateAddress,
             });
             this.signalKServer.setOwnShip(this.ownShip.info);
+            await warnIfUsedByOthers(this, this.signalKServer.usedResource(port));
             this.signalKServer.start(port);
         }
     }

@@ -2,6 +2,7 @@ import EventEmitter from 'node:events';
 
 import type { NmeaConfig, WritePgnData } from '../types';
 import type { PGN } from '@canboat/ts-pgns';
+import type { UsedResource } from './usedResources';
 
 interface ExtendedEmitter extends EventEmitter {
     setProviderStatus: (id: string, msg: string) => void;
@@ -33,6 +34,11 @@ export abstract class GenericDriver {
     /** Packets arrive, so what is written now reaches the bus now */
     isAlive(): boolean {
         return this.lastPacket !== null && performance.now() - this.lastPacket < ALIVE_MS;
+    }
+
+    /** The port that only this instance can use, if the driver has one: it is checked before the start */
+    usedResource(): UsedResource | null {
+        return null;
     }
 
     abstract start(): void;
