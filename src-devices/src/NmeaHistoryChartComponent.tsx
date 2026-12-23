@@ -20,6 +20,7 @@ import WidgetGeneric, {
 } from '@iobroker/dm-widgets';
 import type { BoxProps, TypographyProps, DialogProps, IconButtonProps, DialogContentProps } from '@mui/material';
 import type { ConfigItemPanel, ConfigItemTabs } from '@iobroker/dm-utils';
+import { TileIndicators } from './TileIndicators';
 
 const Box: React.ComponentType<BoxProps> = MuiMaterial?.Box;
 const Typography: React.ComponentType<TypographyProps> = MuiMaterial?.Typography;
@@ -890,12 +891,7 @@ export class NmeaHistoryChartComponent extends WidgetGeneric<HistoryChartState, 
                         padding: isNeumorphicTheme(theme) ? '4px' : '6px',
                     })}
                 >
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     <Typography
                         variant="caption"
                         sx={{ fontWeight: 700, color: 'text.secondary' }}
@@ -943,12 +939,7 @@ export class NmeaHistoryChartComponent extends WidgetGeneric<HistoryChartState, 
                         px: 2,
                     })}
                 >
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     <Typography sx={{ fontSize: 14, fontWeight: 700, color: 'text.secondary' }}>
                         {this.props.settings.label ?? DEFAULT_LABEL}
                     </Typography>
@@ -995,12 +986,7 @@ export class NmeaHistoryChartComponent extends WidgetGeneric<HistoryChartState, 
                         padding: isNeumorphicTheme(theme) ? '4px' : '6px',
                     })}
                 >
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     <Box
                         sx={{
                             width: '100%',

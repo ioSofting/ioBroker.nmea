@@ -43,6 +43,7 @@ import type {
 import type { ConfigItemPanel, ConfigItemTabs } from '@iobroker/dm-utils';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { TileIndicators } from './TileIndicators';
 
 const Box: React.ComponentType<BoxProps> = MuiMaterial?.Box;
 const Typography: React.ComponentType<TypographyProps> = MuiMaterial?.Typography;
@@ -1186,12 +1187,7 @@ export class NmeaAnchorPositionComponent extends WidgetGeneric<AnchorPositionSta
                         padding: isNeumorphicTheme(theme) ? '4px' : '6px',
                     })}
                 >
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     <Box sx={{ width: '100%', aspectRatio: '1' }}>{this.renderMap('100%', 'compact')}</Box>
                     {this.props.settings.name ? (
                         <Typography
@@ -1232,12 +1228,7 @@ export class NmeaAnchorPositionComponent extends WidgetGeneric<AnchorPositionSta
                         padding: isNeumorphicTheme(theme) ? '4px' : '6px',
                     })}
                 >
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     <Box sx={{ width: '100%', height: '100%' }}>{this.renderMap('100%', 'widetall')}</Box>
                 </Box>
             </Box>

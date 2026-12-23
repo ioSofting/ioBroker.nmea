@@ -355,6 +355,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 - (@ioSofting) A Yacht Devices gateway that is back does not get at once everything that waited in the meantime
 - (@ioSofting) Autopilot: commands are dropped while the gateway is not connected. Before, they were sent when it was back, and the autopilot could take over the helm by itself
 - (@ioSofting) Autopilot: after a command `autoPilot.heading` shows the true heading as always, not the magnetic one until the next report of the pilot
+- (@ioSofting) devices widgets: a click just beside the gear opens the settings of the tile, not its big dialog
 
 ### 3.4.2 (2026-12-17)
 - (@GermanBluefox) Commands to the media player, the autopilot and the anchor alarm are confirmed with ack

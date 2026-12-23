@@ -20,6 +20,7 @@ import type { ConfigItemPanel, ConfigItemTabs } from '@iobroker/dm-utils';
 // modules are fully resolved. The previous lazy `require()` approach didn't survive Vite/MF
 // bundling (the require was stripped, leaving the companion area empty).
 import NmeaAutopilotComponent from './NmeaAutopilotComponent';
+import { TileIndicators } from './TileIndicators';
 
 const Box: React.ComponentType<BoxProps> = MuiMaterial?.Box;
 const Typography: React.ComponentType<TypographyProps> = MuiMaterial?.Typography;
@@ -1442,12 +1443,7 @@ export class NmeaWindCompass extends WidgetGeneric<WindCompassState, WindCompass
                         padding: isNeumorphicTheme(theme) ? '4px' : '6px',
                     })}
                 >
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     <Box sx={{ width: '100%', aspectRatio: '1' }}>{this.renderCompassSvg('100%', true)}</Box>
                     {this.props.settings.name ? (
                         <Typography
@@ -1498,12 +1494,7 @@ export class NmeaWindCompass extends WidgetGeneric<WindCompassState, WindCompass
                         px: 2,
                     })}
                 >
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     <Box sx={{ textAlign: 'center' }}>
                         <Typography sx={{ fontSize: 12, color: COLORS.orange, fontWeight: 700 }}>AWS</Typography>
                         <Typography sx={{ fontSize: 22, color: COLORS.orange, fontWeight: 800, lineHeight: 1 }}>
@@ -1554,12 +1545,7 @@ export class NmeaWindCompass extends WidgetGeneric<WindCompassState, WindCompass
                         padding: isNeumorphicTheme(theme) ? '8px' : '12px',
                     })}
                 >
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     <Box sx={{ aspectRatio: '1', height: '100%', maxHeight: 280 }}>{this.renderCompassSvg('100%')}</Box>
                     {this.props.settings.name ? (
                         <Box sx={{ position: 'absolute', bottom: 6, left: 0, right: 0, textAlign: 'center' }}>

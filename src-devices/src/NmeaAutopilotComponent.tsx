@@ -31,6 +31,7 @@ import type { ConfigItemPanel, ConfigItemTabs } from '@iobroker/dm-utils';
 // evaluated, but by the time any render() actually USES it, both modules are fully resolved.
 // The previous lazy `require()` approach was stripped by Vite, leaving the companion area empty.
 import NmeaWindCompass from './NmeaWindComponent';
+import { TileIndicators } from './TileIndicators';
 
 // Resolve MUI components from the host bridge — `@iobroker/dm-widgets` re-exports React/MUI
 // from `window.__iobrokerShared__` so all plugins use the same instance as the host (avoids
@@ -1369,12 +1370,7 @@ export class NmeaAutopilotComponent extends WidgetGeneric<AutopilotComponentStat
                         padding: isNeumorphicTheme(theme) ? '4px' : '6px',
                     })}
                 >
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     {/* Half-circle dial is 2:1 (or 1.72:1 with rudder); compact tile shows the
                         compact-only variant which is rudder-less so 2:1 fits cleanly. */}
                     <Box sx={{ width: '100%', aspectRatio: '2' }}>{this.renderDialSvg('100%', true)}</Box>
@@ -1423,12 +1419,7 @@ export class NmeaAutopilotComponent extends WidgetGeneric<AutopilotComponentStat
                         px: 2,
                     })}
                 >
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     <Box sx={{ textAlign: 'center' }}>
                         <Typography sx={{ fontSize: 12, color: 'text.secondary', fontWeight: 700 }}>HDG</Typography>
                         <Typography sx={{ fontSize: 22, fontWeight: 800, lineHeight: 1 }}>
@@ -1478,12 +1469,7 @@ export class NmeaAutopilotComponent extends WidgetGeneric<AutopilotComponentStat
                         padding: isNeumorphicTheme(theme) ? '8px' : '12px',
                     })}
                 >
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     {/* Aspect must match the SVG height computed at render time:
                           dial (500) + rudder band (80) + speed band (140) = up to 720.
                         We compute the same expression here so the Box reserves a matching

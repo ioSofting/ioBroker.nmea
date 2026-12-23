@@ -38,6 +38,7 @@ import type { ConfigItemPanel, ConfigItemTabs } from '@iobroker/dm-utils';
 // for the CSS, so the map container gets the default sizing/cursor behaviour.
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { TileIndicators } from './TileIndicators';
 
 // Same MUI bridge resolution as the other widgets (NmeaAutopilot / NmeaWind / NmeaHistoryChart):
 // pull components from the host-shared `window.__iobrokerShared__` via `@iobroker/dm-widgets`,
@@ -1312,18 +1313,7 @@ export class NmeaAisRadarComponent extends WidgetGeneric<AisRadarComponentState,
                         padding: isNeumorphicTheme(theme) ? '4px' : '6px',
                     })}
                 >
-                    {/* Plain <div> wrapper so click events on the settings gear / info icons
-                        inside `indicators` don't bubble up to the wrapper's onClick (which
-                        would otherwise open the widget's full-screen dialog and either layer
-                        on top of the host's settings dialog or swallow it). A bare <div> is
-                        used (instead of <Box>) to avoid any extra MUI emotion-class generation
-                        that could trigger a re-paint and cause subtle flicker on small tiles. */}
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     <Box sx={{ width: '100%', aspectRatio: '1' }}>{this.renderRadar('100%', 'compact')}</Box>
                     {this.props.settings.name ? (
                         <Typography
@@ -1408,18 +1398,7 @@ export class NmeaAisRadarComponent extends WidgetGeneric<AisRadarComponentState,
                         padding: isNeumorphicTheme(theme) ? '8px' : '12px',
                     })}
                 >
-                    {/* Plain <div> wrapper so click events on the settings gear / info icons
-                        inside `indicators` don't bubble up to the wrapper's onClick (which
-                        would otherwise open the widget's full-screen dialog and either layer
-                        on top of the host's settings dialog or swallow it). A bare <div> is
-                        used (instead of <Box>) to avoid any extra MUI emotion-class generation
-                        that could trigger a re-paint and cause subtle flicker on small tiles. */}
-                    <div
-                        onClick={e => e.stopPropagation()}
-                        style={{ display: 'contents' }}
-                    >
-                        {indicators}
-                    </div>
+                    <TileIndicators>{indicators}</TileIndicators>
                     {/* The map uses the whole tile area; the radar circle stays centred via the
                         SVG's preserveAspectRatio=meet. Every variant has its own Leaflet map. */}
                     <Box sx={{ width: '100%', height: '100%' }}>{this.renderRadar('100%', variant)}</Box>
