@@ -31,6 +31,11 @@ function t(
     return { en, de, ru, pt, nl, fr, it, es, pl, uk, 'zh-cn': zhCn };
 }
 
+/** A name that is the same in every language */
+function same(text: string): ioBroker.Translated {
+    return t(text, text, text, text, text, text, text, text, text, text, text);
+}
+
 const INSTANCE: WebComponentSetting = {
     type: 'instance',
     adapter: 'nmea',
@@ -1148,6 +1153,42 @@ const PARTS: Record<ComponentName, ManifestParts> = {
                         'Tło',
                         'Фон',
                         '背景',
+                    ),
+                },
+                satellite: {
+                    type: 'select',
+                    default: 'esri',
+                    hidden: "data.map !== 'satellite'",
+                    options: [
+                        { value: 'esri', label: same('Esri') },
+                        { value: 'bing', label: same('Bing') },
+                        { value: 'google', label: same('Google') },
+                    ],
+                    label: t(
+                        'Satellite pictures',
+                        'Satellitenbilder',
+                        'Спутниковые снимки',
+                        'Imagens de satélite',
+                        'Satellietbeelden',
+                        'Images satellite',
+                        'Immagini satellitari',
+                        'Imágenes de satélite',
+                        'Zdjęcia satelitarne',
+                        'Супутникові знімки',
+                        '卫星图像',
+                    ),
+                    help: t(
+                        'The adapter keeps every picture it loaded: an area seen once is there without internet too',
+                        'Der Adapter behält jedes geladene Bild: Ein Gebiet, das einmal angesehen wurde, ist auch ohne Internet da',
+                        'Адаптер сохраняет каждый загруженный снимок: однажды просмотренный район доступен и без интернета',
+                        'O adaptador guarda cada imagem carregada: uma área vista uma vez fica disponível também sem internet',
+                        'De adapter bewaart elk geladen beeld: een gebied dat eenmaal bekeken is, is ook zonder internet beschikbaar',
+                        "L'adaptateur garde chaque image chargée : une zone vue une fois reste disponible sans internet",
+                        "L'adattatore conserva ogni immagine caricata: una zona vista una volta è disponibile anche senza internet",
+                        'El adaptador guarda cada imagen cargada: una zona vista una vez está disponible también sin internet',
+                        'Adapter zachowuje każde wczytane zdjęcie: raz oglądany obszar jest dostępny także bez internetu',
+                        'Адаптер зберігає кожен завантажений знімок: один раз переглянутий район доступний і без інтернету',
+                        '适配器会保存每张加载过的图像：看过一次的区域没有网络也能显示',
                     ),
                 },
                 customChart: {

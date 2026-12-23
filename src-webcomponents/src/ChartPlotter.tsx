@@ -49,6 +49,7 @@ import {
 import { type ChartWordKey, getChartWord } from './chartWords';
 import { type ChartPlotterSettings, getTag } from './constants';
 import { getRoutePoints, type GpxRoute, readGpx, writeGpx } from './gpx';
+import { getSatelliteLabel, isSatelliteName, SATELLITE_NAMES, SatelliteLoader, type SatelliteName } from './satellite';
 import { Reading, RudderBar, SubstituteSign } from './chartGauge';
 import { ShipHull, ShipSymbol } from './ships';
 import { Hint } from './Hint';
@@ -401,6 +402,16 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
 
     #map: MapName | null = null;
 
+    /** Which satellite pictures, chosen in the menu */
+    #satellite: SatelliteName | null = null;
+
+    /** The satellite pictures come from the adapter, which keeps them */
+    readonly #satellites = new SatelliteLoader(
+        () =>
+            this.socket && this.settings.instance ? { socket: this.socket, instance: this.settings.instance } : null,
+        () => this.#draw(),
+    );
+
     readonly #layers: Partial<Record<LayerName, boolean>> = {};
 
     #menuOpen = false;
@@ -498,6 +509,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         clearTimeout(this.#copiedTimer);
         this.#copied = null;
         clearTimeout(this.#modeTimer);
+        this.#satellites.clear();
         this.#modeRequest = null;
         cancelAnimationFrame(this.#frame);
         this.#frame = 0;
@@ -1460,6 +1472,11 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         return name === 'chart' && !hasChart ? 'street' : name;
     }
 
+    #getSatelliteName(): SatelliteName {
+        const configured = this.settings.satellite;
+        return this.#satellite ?? (isSatelliteName(configured) ? configured : 'esri');
+    }
+
     #getBase(night: boolean): TileSource {
         const name = this.#getMapName();
         const custom = name === 'chart' ? getCustomSource(this.settings.customChart) : null;
@@ -1467,7 +1484,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
             return custom;
         }
         if (name === 'satellite') {
-            return TILE_SOURCES.satellite;
+            return this.#satellites.source(this.#getSatelliteName());
         }
         return night ? TILE_SOURCES.dark : TILE_SOURCES.street;
     }
@@ -2614,6 +2631,29 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
         );
     }
 
+    /** Whose satellite pictures */
+    #renderSatellites(): JSX.Element {
+        const current = this.#getSatelliteName();
+        return (
+            <div className="hours sources">
+                {SATELLITE_NAMES.map(name => (
+                    <button
+                        key={name}
+                        type="button"
+                        className={name === current ? 'on' : undefined}
+                        aria-pressed={name === current}
+                        onClick={() => {
+                            this.#satellite = name;
+                            this.#draw();
+                        }}
+                    >
+                        {getSatelliteLabel(name)}
+                    </button>
+                ))}
+            </div>
+        );
+    }
+
     #renderMenu(copyright: string): JSX.Element {
         const current = this.#getMapName();
         const recording = this.#recording;
@@ -2642,6 +2682,7 @@ class NmeaChartPlotterElement extends NmeaElement<ChartPlotterSettings> {
                         </button>
                     ))}
                 </div>
+                {current === 'satellite' ? this.#renderSatellites() : null}
                 {LAYER_WORDS.filter(([name]) => name !== 'seen' || this.#visionIds.length).map(([name, word]) => [
                     <label key={name}>
                         <input

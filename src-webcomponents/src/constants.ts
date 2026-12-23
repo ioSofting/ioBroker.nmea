@@ -117,6 +117,8 @@ export type ChartPlotterSettings = InstanceSettings & {
     /** From the boat to the nearest edge of the chart */
     rangeNm?: number;
     map?: 'street' | 'satellite';
+    /** Whose satellite pictures, with `map` `satellite` */
+    satellite?: 'esri' | 'bing' | 'google';
     /** The URL of a chart of the own, with `{z}`, `{x}`, `{y}` or `{bbox}`; it replaces the map */
     customChart?: string;
     showDepths?: boolean;

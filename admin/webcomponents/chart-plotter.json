@@ -139,6 +139,87 @@
                     "zh-cn": "背景"
                 }
             },
+            "satellite": {
+                "type": "select",
+                "default": "esri",
+                "hidden": "data.map !== 'satellite'",
+                "options": [
+                    {
+                        "value": "esri",
+                        "label": {
+                            "en": "Esri",
+                            "de": "Esri",
+                            "ru": "Esri",
+                            "pt": "Esri",
+                            "nl": "Esri",
+                            "fr": "Esri",
+                            "it": "Esri",
+                            "es": "Esri",
+                            "pl": "Esri",
+                            "uk": "Esri",
+                            "zh-cn": "Esri"
+                        }
+                    },
+                    {
+                        "value": "bing",
+                        "label": {
+                            "en": "Bing",
+                            "de": "Bing",
+                            "ru": "Bing",
+                            "pt": "Bing",
+                            "nl": "Bing",
+                            "fr": "Bing",
+                            "it": "Bing",
+                            "es": "Bing",
+                            "pl": "Bing",
+                            "uk": "Bing",
+                            "zh-cn": "Bing"
+                        }
+                    },
+                    {
+                        "value": "google",
+                        "label": {
+                            "en": "Google",
+                            "de": "Google",
+                            "ru": "Google",
+                            "pt": "Google",
+                            "nl": "Google",
+                            "fr": "Google",
+                            "it": "Google",
+                            "es": "Google",
+                            "pl": "Google",
+                            "uk": "Google",
+                            "zh-cn": "Google"
+                        }
+                    }
+                ],
+                "label": {
+                    "en": "Satellite pictures",
+                    "de": "Satellitenbilder",
+                    "ru": "Спутниковые снимки",
+                    "pt": "Imagens de satélite",
+                    "nl": "Satellietbeelden",
+                    "fr": "Images satellite",
+                    "it": "Immagini satellitari",
+                    "es": "Imágenes de satélite",
+                    "pl": "Zdjęcia satelitarne",
+                    "uk": "Супутникові знімки",
+                    "zh-cn": "卫星图像"
+                },
+                "help": {
+                    "en": "The adapter keeps every picture it loaded: an area seen once is there without internet too",
+                    "de": "Der Adapter behält jedes geladene Bild: Ein Gebiet, das einmal angesehen wurde, ist auch ohne Internet da",
+                    "ru": "Адаптер сохраняет каждый загруженный снимок: однажды просмотренный район доступен и без интернета",
+                    "pt": "O adaptador guarda cada imagem carregada: uma área vista uma vez fica disponível também sem internet",
+                    "nl": "De adapter bewaart elk geladen beeld: een gebied dat eenmaal bekeken is, is ook zonder internet beschikbaar",
+                    "fr": "L'adaptateur garde chaque image chargée : une zone vue une fois reste disponible sans internet",
+                    "it": "L'adattatore conserva ogni immagine caricata: una zona vista una volta è disponibile anche senza internet",
+                    "es": "El adaptador guarda cada imagen cargada: una zona vista una vez está disponible también sin internet",
+                    "pl": "Adapter zachowuje każde wczytane zdjęcie: raz oglądany obszar jest dostępny także bez internetu",
+                    "uk": "Адаптер зберігає кожен завантажений знімок: один раз переглянутий район доступний і без інтернету",
+                    "zh-cn": "适配器会保存每张加载过的图像：看过一次的区域没有网络也能显示"
+                }
+            },
             "customChart": {
                 "type": "text",
                 "label": {

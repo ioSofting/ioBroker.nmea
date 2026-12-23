@@ -50,6 +50,7 @@ import { BusMonitor } from './lib/busMonitor';
 import { AnchorTracker } from './lib/anchorTracker';
 import { OwnShip, type OwnShipInfo } from './lib/ownShip';
 import { RoutePlanner } from './lib/routePlanner';
+import { SatelliteTiles } from './lib/satelliteTiles';
 import { TrackRecorder } from './lib/trackRecorder';
 import { healthFindings, isLiters, readHealthInput } from './lib/health';
 import {
@@ -174,6 +175,8 @@ export class NmeaAdapter extends Adapter {
     private anchorTracker: AnchorTracker | null = null;
 
     private routePlanner: RoutePlanner | null = null;
+    /** The satellite pictures of the chart plotter, kept in the data folder */
+    private satelliteTiles: SatelliteTiles | null = null;
 
     private trackRecorder: TrackRecorder | null = null;
 
@@ -1714,6 +1717,8 @@ export class NmeaAdapter extends Adapter {
         this.routePlanner.setDraft(this.ownShipInfo?.draft ?? null);
         await this.routePlanner.start();
 
+        this.satelliteTiles = new SatelliteTiles(join(folder, 'satellite'));
+
         // Optional NMEA-2000 device announcement. Some autopilots silently drop group-function
         // commands from unknown source addresses; broadcasting an Address Claim + Product Info
         // (and optionally a Raymarine-style Device Identification) gets us into the device list
@@ -2129,6 +2134,29 @@ export class NmeaAdapter extends Adapter {
         }
 
         switch (obj.command) {
+            case 'getSatelliteTile':
+                if (obj.callback) {
+                    // from the chart plotter: `{source, z, x, y}`; the answer `{type, data}` (base64) or null
+                    const { source, z, x, y } = (obj.message || {}) as Record<string, unknown>;
+                    const tiles = this.satelliteTiles;
+                    if (!tiles || !SatelliteTiles.isValid(source, z, x, y)) {
+                        this.sendTo(obj.from, obj.command, null, obj.callback);
+                        break;
+                    }
+                    tiles
+                        .get(source, z as number, x as number, y as number)
+                        .then(tile =>
+                            this.sendTo(
+                                obj.from,
+                                obj.command,
+                                tile && { type: tile.type, data: tile.data.toString('base64') },
+                                obj.callback,
+                            ),
+                        )
+                        .catch(() => this.sendTo(obj.from, obj.command, null, obj.callback));
+                }
+                break;
+
             case 'getTrack':
                 if (obj.callback) {
                     // from the chart plotter: `{from, to, max}`, time stamps

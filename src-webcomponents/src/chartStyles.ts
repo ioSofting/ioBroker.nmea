@@ -184,6 +184,8 @@ button.tool:focus-visible,
     cursor: pointer;
 }
 .hours button.on { background: #E9EFF4; color: #0B1218; }
+/* below the buttons of the maps, not below a checkbox */
+.hours.sources { margin: 0 0 6px; }
 .menu small { display: block; max-width: 190px; padding-top: 6px; font-size: 10px; color: #93A7B8; }
 
 .alarms {

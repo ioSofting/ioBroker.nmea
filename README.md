@@ -164,6 +164,11 @@ the chart plotter exists only as a web component:
   only the seas of Europe, grid of about 115 m) and the sea marks of [OpenSeaMap](https://www.openseamap.org). The darkest
   blue is shallower than the *safety depth*, the next colors end at 2, 4 and 8 times of it. Without a safety depth in the
   settings of the component it is the draft of the boat plus 1 m, or 3 m if the draft is unknown.
+- **Satellite**: the pictures of Esri, Bing or Google, chosen in the menu below *Satellite* (or in the settings). They come
+  through the adapter, which keeps every picture it loaded in its data folder (`satellite/<source>/<z>/<x>/<y>`): all
+  devices on board share them, and an area that was looked at once is there without internet too. There is no size limit
+  and no expiry; to get newer pictures, delete the folder of a source. Bing and Google are asked without an API key, which
+  their terms do not allow. With an older adapter the pictures come from the internet as before.
 - **Own chart**: the URL of tiles (`{z}`, `{x}`, `{y}`, or `{-y}` for TMS) or of a WMS (`{bbox}`, EPSG:3857) replaces the map, e.g.
   a tile server on board, which works without internet, or an official chart like the one of Norway:
   `https://cache.kartverket.no/v1/wmts/1.0.0/sjokartraster/default/webmercator/{z}/{y}/{x}.png`
@@ -349,6 +354,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 - (@ioSofting) The adapter records the track of the boat with its speed (`track.recording`). The chart plotter shows it in the colors of the speed, for up to 30 days
 - (@ioSofting) Before nmea opens a port, it asks js-controller 8 whether another instance holds it already and names that instance in its own log. If another program holds the port of the SignalK server, the log says so too
 - (@ioSofting) Chart plotter: with the adapter marine-vision it shows the picture of a boat in its data, and the boats without AIS that the camera sees at their estimated position. The instance of marine-vision is chosen in the settings
+- (@ioSofting) Chart plotter: satellite pictures of Esri, Bing or Google. The adapter loads and keeps them, so that all devices share them and an area seen once is there without internet too
 - (@ioSofting) Chart plotter: every ship that comes too close shows where it comes closest, without a tap on it: a dashed line between the two places with the distance on it, and below the ship CPA and the time to it (`CPA 55 m · 3 min`). Its course line reaches past that place
 - (@ioSofting) Autopilot: the new state `autoPilot.available` tells if it is switched on. The chart plotter shows the autopilot only then, and the rudder only with an angle
 - (@ioSofting) The own values (temperature, humidity, pressure, tanks) are sent once every 2 seconds. Before, every start sent them up to 24 times per second, also after the connection was lost, and a Yacht Devices gateway could hang

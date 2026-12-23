@@ -15,7 +15,7 @@ export const MERCATOR_M_PER_PX = 156543.03392;
 
 export interface TileSource {
     /**
-     * The URL of a tile
+     * The URL of a tile; empty: it is still loading
      *
      * @param z zoom
      * @param x column
@@ -117,10 +117,15 @@ export function MapTiles(props: MapTilesProps): JSX.Element | null {
                 }
             }
             const column = ((tx % tiles) + tiles) % tiles;
+            const href = source.url(z, column, ty);
+            if (!href) {
+                // it is still loading
+                continue;
+            }
             images.push(
                 <image
                     key={`${z}/${column}/${ty}/${tx}`}
-                    href={source.url(z, column, ty)}
+                    href={href}
                     x={x}
                     y={y}
                     // a little overlap, so no hairline shows between the tiles
