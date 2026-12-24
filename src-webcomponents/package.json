@@ -4,7 +4,7 @@
     "version": "0.0.1",
     "type": "module",
     "scripts": {
-        "build": "vite build --mode wind && vite build --mode history-chart && vite build --mode autopilot && vite build --mode ais-radar && vite build --mode anchor-position && vite build --mode chart-plotter && vite build --mode instrument && vite build --mode compass && vite build --mode rudder",
+        "build": "vite build --mode wind && vite build --mode history-chart && vite build --mode autopilot && vite build --mode ais-radar && vite build --mode anchor-position && vite build --mode instrument && vite build --mode compass && vite build --mode rudder",
         "check-ts": "tsc --noEmit",
         "lint": "eslint -c eslint.config.mjs src"
     },

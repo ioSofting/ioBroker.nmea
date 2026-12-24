@@ -31,7 +31,6 @@ const ENTRIES: Record<ComponentName, string> = {
     autopilot: './src/Autopilot.tsx',
     'ais-radar': './src/AisRadar.tsx',
     'anchor-position': './src/AnchorPosition.tsx',
-    'chart-plotter': './src/ChartPlotter.tsx',
     instrument: './src/Instrument.tsx',
     compass: './src/Compass.tsx',
     rudder: './src/Rudder.tsx',

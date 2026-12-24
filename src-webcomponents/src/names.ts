@@ -7,7 +7,7 @@
  * out, other hosts show the web component. The build checks that they are still the same (`vite.config.ts`).
  *
  * Compass and rudder are windows of the vis-2 widget "Complex" (`tplNmeaComplex`) and have no native widget of
- * their own, nor has the chart plotter: every host offers these web components.
+ * their own: every host offers these web components.
  */
 import type { ComponentName } from './constants.ts';
 
@@ -76,19 +76,6 @@ export const NAMES: Record<ComponentName, ioBroker.Translated> = {
         pl: 'Pozycja kotwicy NMEA',
         uk: 'NMEA Позиція якоря',
         'zh-cn': 'NMEA 锚位',
-    },
-    'chart-plotter': {
-        en: 'NMEA Chart Plotter',
-        de: 'NMEA-Kartenplotter',
-        ru: 'NMEA Картплоттер',
-        pt: 'Plotter cartográfico NMEA',
-        nl: 'NMEA-kaartplotter',
-        fr: 'Traceur de cartes NMEA',
-        it: 'Chartplotter NMEA',
-        es: 'Plotter cartográfico NMEA',
-        pl: 'Ploter nawigacyjny NMEA',
-        uk: 'NMEA Картплотер',
-        'zh-cn': 'NMEA 海图仪',
     },
     // the title of the vis-2 widget "Instrument" in the palette, as `src-widgets/src/i18n/` has it
     instrument: {

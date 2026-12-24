@@ -1,6 +1,5 @@
-import { type AdapterOptions, Adapter, getAbsoluteInstanceDataDir, I18n } from '@iobroker/adapter-core';
+import { type AdapterOptions, Adapter, I18n } from '@iobroker/adapter-core';
 import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { exec, type ExecException } from 'node:child_process';
 import { find } from 'geo-tz';
 import { FromPgn } from '@canboat/canboatjs';
@@ -49,9 +48,6 @@ import { AnchorAlarm } from './lib/anchorAlarm';
 import { BusMonitor } from './lib/busMonitor';
 import { AnchorTracker } from './lib/anchorTracker';
 import { OwnShip, type OwnShipInfo } from './lib/ownShip';
-import { RoutePlanner } from './lib/routePlanner';
-import { SatelliteTiles } from './lib/satelliteTiles';
-import { TrackRecorder } from './lib/trackRecorder';
 import { healthFindings, isLiters, readHealthInput } from './lib/health';
 import {
     Q_NO_SENSOR,
@@ -174,12 +170,6 @@ export class NmeaAdapter extends Adapter {
 
     private anchorTracker: AnchorTracker | null = null;
 
-    private routePlanner: RoutePlanner | null = null;
-    /** The satellite pictures of the chart plotter, kept in the data folder */
-    private satelliteTiles: SatelliteTiles | null = null;
-
-    private trackRecorder: TrackRecorder | null = null;
-
     /** The own boat, which is no AIS target */
     private ownShip = new OwnShip({});
 
@@ -269,9 +259,6 @@ export class NmeaAdapter extends Adapter {
             boatLength: 0,
             boatBeam: 0,
             boatDraft: 0,
-            routeDepth: 0,
-            routeSpeed: 6,
-            trackDays: 0,
             substituteEnabled: false,
             substituteTimeout: 10,
             substitute: [],
@@ -768,7 +755,6 @@ export class NmeaAdapter extends Adapter {
                 // the anchor alarm must not wait for a GPS that is dead
                 this.anchorAlarm?.onPosition(position.lat, position.lon);
                 this.anchorTracker?.onNmeaPosition(position.lat, position.lon);
-                this.trackRecorder?.onPosition(position.lat, position.lon);
             }
             await this.publishSubstitutions(failed);
         } catch (e) {
@@ -929,7 +915,6 @@ export class NmeaAdapter extends Adapter {
         if (typeof fields.latitude === 'number' && typeof fields.longitude === 'number') {
             this.anchorAlarm?.onNmeaPosition(fields.latitude, fields.longitude);
             this.anchorTracker?.onNmeaPosition(fields.latitude, fields.longitude);
-            this.trackRecorder?.onPosition(fields.latitude, fields.longitude);
         }
     }
 
@@ -1399,7 +1384,6 @@ export class NmeaAdapter extends Adapter {
             }
         }
         this.ownShipInfo = info;
-        this.routePlanner?.setDraft(info.draft);
         this.signalKServer?.setOwnShip(info);
     }
 
@@ -1586,7 +1570,6 @@ export class NmeaAdapter extends Adapter {
                 // returned above). canboatjs delivers it in m/s; the tracker converts internally.
                 if (!fields.userId && typeof fields.sog === 'number') {
                     this.anchorTracker?.onNmeaSog(fields.sog);
-                    this.trackRecorder?.onSog(fields.sog);
                 }
             }
         }
@@ -1704,20 +1687,8 @@ export class NmeaAdapter extends Adapter {
         this.anchorTracker = new AnchorTracker(this, this.config, I18n);
         await this.anchorTracker.start();
 
-        const folder = getAbsoluteInstanceDataDir(this);
-        this.trackRecorder = new TrackRecorder(this, { folder: join(folder, 'tracks'), days: this.config.trackDays });
-        await this.trackRecorder.start();
-
-        // the way between the waypoints of the user, where the water is deep enough
-        this.routePlanner = new RoutePlanner(this, {
-            folder,
-            depth: this.config.routeDepth,
-            speed: this.config.routeSpeed,
-        });
-        this.routePlanner.setDraft(this.ownShipInfo?.draft ?? null);
-        await this.routePlanner.start();
-
-        this.satelliteTiles = new SatelliteTiles(join(folder, 'satellite'));
+        // the route planner and the track are in marine-nav now, which took over the route and the tracks
+        await this.deleteMovedObjects();
 
         // Optional NMEA-2000 device announcement. Some autopilots silently drop group-function
         // commands from unknown source addresses; broadcasting an Address Claim + Product Info
@@ -2124,8 +2095,6 @@ export class NmeaAdapter extends Adapter {
         await this.fusion?.onStateChange(id, state);
         await this.anchorAlarm?.onStateChange(id, state);
         await this.anchorTracker?.onStateChange(id, state);
-        await this.trackRecorder?.onStateChange(id, state);
-        await this.routePlanner?.onStateChange(id, state);
     }
 
     onMessage(obj: ioBroker.Message): void {
@@ -2134,43 +2103,6 @@ export class NmeaAdapter extends Adapter {
         }
 
         switch (obj.command) {
-            case 'getSatelliteTile':
-                if (obj.callback) {
-                    // from the chart plotter: `{source, z, x, y}`; the answer `{type, data}` (base64) or null
-                    const { source, z, x, y } = (obj.message || {}) as Record<string, unknown>;
-                    const tiles = this.satelliteTiles;
-                    if (!tiles || !SatelliteTiles.isValid(source, z, x, y)) {
-                        this.sendTo(obj.from, obj.command, null, obj.callback);
-                        break;
-                    }
-                    tiles
-                        .get(source, z as number, x as number, y as number)
-                        .then(tile =>
-                            this.sendTo(
-                                obj.from,
-                                obj.command,
-                                tile && { type: tile.type, data: tile.data.toString('base64') },
-                                obj.callback,
-                            ),
-                        )
-                        .catch(() => this.sendTo(obj.from, obj.command, null, obj.callback));
-                }
-                break;
-
-            case 'getTrack':
-                if (obj.callback) {
-                    // from the chart plotter: `{from, to, max}`, time stamps
-                    const { from, to, max } = (obj.message || {}) as Record<string, unknown>;
-                    const end = Number(to) || Date.now();
-                    (this.trackRecorder?.read(Number(from) || 0, end, Number(max) || undefined) ?? Promise.resolve([]))
-                        .then(points => this.sendTo(obj.from, obj.command, { points }, obj.callback))
-                        .catch(e => {
-                            this.log.warn(`Cannot read the track: ${e?.message ?? e}`);
-                            this.sendTo(obj.from, obj.command, { points: [] }, obj.callback);
-                        });
-                }
-                break;
-
             case 'list':
                 if (obj.callback) {
                     try {
@@ -2341,6 +2273,23 @@ export class NmeaAdapter extends Adapter {
         }
     }
 
+    /**
+     * Up to the development versions of 3.4.3 nmea planned routes and recorded the track (`route.*`, `track.*`);
+     * marine-nav does it now and takes over the route at its first start
+     */
+    private async deleteMovedObjects(): Promise<void> {
+        for (const id of ['route', 'track']) {
+            try {
+                if (await this.getObjectAsync(id)) {
+                    await this.delObjectAsync(id, { recursive: true });
+                    this.log.info(`Deleted "${id}": the route planner and the track are in the adapter marine-nav now`);
+                }
+            } catch (e) {
+                this.log.warn(`Cannot delete "${id}": ${(e as Error).message}`);
+            }
+        }
+    }
+
     onUnload(callback: () => void): void {
         try {
             this.autoPilot?.stop();
@@ -2365,10 +2314,6 @@ export class NmeaAdapter extends Adapter {
             this.anchorAlarm = null;
             this.anchorTracker?.stop();
             this.anchorTracker = null;
-            this.routePlanner?.stop();
-            this.routePlanner = null;
-            this.trackRecorder?.stop();
-            this.trackRecorder = null;
             this.nmeaDriver?.stop();
             this.orcaCore?.stop();
             this.orcaCore = null;

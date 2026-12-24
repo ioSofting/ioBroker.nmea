@@ -395,28 +395,6 @@
         }
       },
       {
-        "manifest": "webcomponents/chart-plotter.json",
-        "tag": "iob-nmea-chart-plotter",
-        "name": {
-          "en": "NMEA Chart Plotter",
-          "de": "NMEA-Kartenplotter",
-          "ru": "NMEA Картплоттер",
-          "pt": "Plotter cartográfico NMEA",
-          "nl": "NMEA-kaartplotter",
-          "fr": "Traceur de cartes NMEA",
-          "it": "Chartplotter NMEA",
-          "es": "Plotter cartográfico NMEA",
-          "pl": "Ploter nawigacyjny NMEA",
-          "uk": "NMEA Картплотер",
-          "zh-cn": "NMEA 海图仪"
-        },
-        "icon": "../chartPlotter.svg",
-        "size": {
-          "width": 1000,
-          "height": 600
-        }
-      },
-      {
         "manifest": "webcomponents/instrument.json",
         "tag": "iob-nmea-instrument",
         "name": {
@@ -531,10 +509,6 @@
     "boatLength": 0,
     "boatBeam": 0,
     "boatDraft": 0,
-    "routeDepth": 0,
-    "routeSpeed": 6,
-    "trackDays": 0,
-    "visionInstance": "*",
     "substituteEnabled": false,
     "substituteTimeout": 10,
     "substitute": []

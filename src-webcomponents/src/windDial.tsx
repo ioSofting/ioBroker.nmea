@@ -1,6 +1,6 @@
 /**
- * The dial of the wind instrument, as the native widget "NMEA Wind" draws it: for the element `<iob-nmea-wind>` and for
- * the chart plotter.
+ * The dial of the wind instrument, as the native widget "NMEA Wind" draws it: for the element `<iob-nmea-wind>`. The
+ * chart plotter of marine-nav has a copy of this file.
  *
  * The compass rose turns with the heading. The apparent wind (orange "A" with laylines) and the true wind (yellow "T")
  * are relative to the bow, as are the course over ground (pink) and the set of the current (blue).

@@ -1,6 +1,6 @@
 /**
- * The half dial of the autopilot, as the native widget "NMEA Autopilot" draws it: for the element `<iob-nmea-autopilot>`
- * and for the chart plotter.
+ * The half dial of the autopilot, as the native widget "NMEA Autopilot" draws it: for the element `<iob-nmea-autopilot>`.
+ * The chart plotter of marine-nav has a copy of this file.
  *
  * The compass rose turns with the heading. In it the mode and the locked heading, in Wind mode the wind angle with its
  * side, as a pilot head shows it; below it the rudder.

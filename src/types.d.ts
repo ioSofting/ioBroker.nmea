@@ -162,19 +162,6 @@ export interface NmeaConfig extends ioBroker.AdapterConfig {
     /** m; 0: what the transponder says, if it is one of class A */
     boatDraft?: number;
 
-    /** The water on a planned route has to be so deep, m; 0: the draft and 1 m */
-    routeDepth?: number;
-    /** The time of a planned route is calculated with this speed, kn */
-    routeSpeed?: number;
-    /** Recorded tracks are deleted after so many days; 0: never */
-    trackDays?: number;
-
-    /**
-     * Instance of marine-vision whose boats and pictures the chart plotter shows: `marine-vision.0`, `*` for all,
-     * empty for none. Only the web component reads it; the AIS targets do not depend on it.
-     */
-    visionInstance?: string;
-
     /** Replace the values that the bus does not deliver (failed sensor, no connection to the gateway) */
     substituteEnabled?: boolean;
     /** A value counts as failed after so many seconds */
