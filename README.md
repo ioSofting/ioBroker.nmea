@@ -253,6 +253,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 -->
 ## Changelog
 ### **WORK IN PROGRESS**
+- (@ioSofting) Anchor alarm: only three positions in a row outside the circle give the alarm, so one jump of the GPS gives none; it is over when the boat stays inside the circle for a minute
 - (@ioSofting) The data can be read from an Orca Core over the network, instead of a gateway or beside it for everything that the gateway does not deliver
 - (@ioSofting) Substitute values: if a sensor fails or the gateway is not connected, the values are taken from other states, e.g. the wind of a weather service or a second GPS
 - (@ioSofting) Substitute values: the apparent wind of a wind meter on board can be a source, the true wind is calculated from it; it goes before the wind of a weather service

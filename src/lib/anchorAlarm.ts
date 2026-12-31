@@ -15,9 +15,10 @@
 //     `anchorPosition` nor a tracker-supplied one — see below), the current boat fix is captured
 //     and written to `anchorPosition`.
 //   - On every fresh position fix, while armed and with a valid radius + anchor, distance is
-//     computed by haversine. If `dist > radius` the alarm latches on; it stays on until the
-//     operator disarms (`isActive = false`). Latching matters because a boat at the edge of the
-//     swing circle would otherwise toggle the alarm every few metres of wave motion.
+//     computed by haversine. Three fixes in a row with `dist > radius` switch the alarm on: one
+//     jump of the GPS gives none. It is over when the fixes stay inside the circle for a minute:
+//     a boat at the edge of the swing circle does not toggle it with every few metres of wave
+//     motion. Leaving the circle again gives a new alarm.
 //   - Disarming clears `isAlarm`. The widget UI can re-arm to reset.
 //
 // AnchorTracker integration:
@@ -90,6 +91,12 @@ export function parseLatLon(val: unknown): LatLon | null {
     return null;
 }
 
+/** So many positions in a row outside the circle give the alarm: one jump of the GPS gives none */
+export const ALARM_CONFIRM_FIXES = 3;
+
+/** The alarm is over when the positions stay inside the circle this long, ms */
+export const ALARM_CLEAR_MS = 60_000;
+
 export class AnchorAlarm {
     private adapter: ioBroker.Adapter;
     /** Translator. Pass the I18n singleton from `@iobroker/adapter-core` after `I18n.init()`. */
@@ -107,8 +114,12 @@ export class AnchorAlarm {
     private anchorLon: number | null = null;
     private boatLat: number | null = null;
     private boatLon: number | null = null;
-    /** Latched alarm output — cleared on disarming only. */
+    /** The alarm output */
     private alarmLatched = false;
+    /** Positions outside the circle one after the other */
+    private outside = 0;
+    /** During the alarm: since when the positions are inside the circle again, null = outside */
+    private insideSince: number | null = null;
 
     // Mirror of the AnchorTracker's published state. The alarm consumes these to derive its
     // effective anchor reference — see `effectiveAnchorPosition()`. All three states are
@@ -209,13 +220,13 @@ export class AnchorAlarm {
      * A position of the boat that does not come from the aux-position state: the one of the bus or, if that failed,
      * its substitute.
      */
-    onPosition(lat: number, lon: number): void {
+    onPosition(lat: number, lon: number, now: number = Date.now()): void {
         if (this.auxPositionStateId) {
             return;
         }
         this.boatLat = lat;
         this.boatLon = lon;
-        this.evaluate();
+        this.evaluate(now);
     }
 
     /** Forwarded state changes for own and foreign state subscriptions. */
@@ -305,6 +316,8 @@ export class AnchorAlarm {
             }
         }
         await this.adapter.setState('anchorAlarm.isActive', armed, true);
+        this.outside = 0;
+        this.insideSince = null;
         if (!armed) {
             await this.setAlarm(false);
         }
@@ -342,10 +355,15 @@ export class AnchorAlarm {
         }
         this.boatLat = parsed.lat;
         this.boatLon = parsed.lon;
-        this.evaluate();
+        this.evaluate(Date.now());
     }
 
-    private evaluate(): void {
+    /**
+     * Compares the boat with the circle
+     *
+     * @param fixAt wall clock of a new position; without, e.g. for a new radius, no position counts
+     */
+    private evaluate(fixAt?: number): void {
         if (!this.active) {
             return;
         }
@@ -360,7 +378,24 @@ export class AnchorAlarm {
             return;
         }
         const dist = haversine(anchor.lat, anchor.lon, this.boatLat, this.boatLon);
-        void this.setAlarm(dist > this.alarmRadius);
+        if (dist > this.alarmRadius) {
+            this.insideSince = null;
+            if (fixAt !== undefined) {
+                this.outside++;
+            }
+            if (this.outside >= ALARM_CONFIRM_FIXES) {
+                void this.setAlarm(true);
+            }
+        } else {
+            this.outside = 0;
+            if (this.alarmLatched && fixAt !== undefined) {
+                this.insideSince ??= fixAt;
+                if (fixAt - this.insideSince >= ALARM_CLEAR_MS) {
+                    this.insideSince = null;
+                    void this.setAlarm(false);
+                }
+            }
+        }
     }
 
     private async setAlarm(flag: boolean): Promise<void> {

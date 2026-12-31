@@ -437,6 +437,43 @@ describe('Anchor alarm confirms the settings', () => {
         assert.deepEqual(adapter.writes('anchorAlarm.anchorPosition'), [['54.41;10.2', true]]);
     });
 
+    it('gives the alarm after three positions outside, not for one jump, and ends it after a minute inside', async () => {
+        const adapter = fakeAdapter();
+        const alarm = new AnchorAlarm(adapter, {}, null);
+        await alarm.onStateChange(...command('anchorAlarm.alarmRadius', 50));
+        await alarm.onStateChange(...command('anchorAlarm.anchorPosition', '54.41;10.2'));
+        await alarm.onStateChange(...command('anchorAlarm.isActive', true));
+        // 1° of latitude is 111 km: 0.0006° about 67 m, 0.0003° about 33 m
+        const at = (dLat, now) => alarm.onPosition(54.41 + dLat, 10.2, now);
+        const alarms = () => adapter.writes('anchorAlarm.isAlarm').filter(([val]) => val === true).length;
+        at(0.0003, 1000);
+        at(0.0006, 2000);
+        at(0.0003, 3000);
+        await settle();
+        assert.equal(alarms(), 0, 'one jump');
+        at(0.0006, 4000);
+        at(0.0006, 5000);
+        await settle();
+        assert.equal(alarms(), 0, 'two positions outside');
+        at(0.0006, 6000);
+        await settle();
+        assert.equal(alarms(), 1);
+        at(0.0003, 7000);
+        at(0.0003, 50000);
+        at(0.0006, 60000);
+        await settle();
+        assert.deepEqual(adapter.writes('anchorAlarm.isAlarm').at(-1), [true, true], 'still on, back inside too short');
+        at(0.0003, 70000);
+        at(0.0003, 130000);
+        await settle();
+        assert.deepEqual(adapter.writes('anchorAlarm.isAlarm').at(-1), [false, true], 'a minute inside');
+        at(0.0006, 131000);
+        at(0.0006, 132000);
+        at(0.0006, 133000);
+        await settle();
+        assert.equal(alarms(), 2, 'out again: a new alarm');
+    });
+
     it('does not confirm an invalid radius', async () => {
         const adapter = fakeAdapter();
         const alarm = new AnchorAlarm(adapter, {}, null);
