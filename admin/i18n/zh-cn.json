@@ -163,5 +163,12 @@
   "UDP port": "UDP 端口",
   "ais_forward_help": "您的接收机收到的其他船只的 AIS 报文将以 NMEA 0183（!AIVDM）格式通过 UDP 转发到互联网服务，例如 AISHub。不会发送本船信息。此类服务会在其地图上显示接收站的位置。",
   "ais_forward_host_help": "AISHub：data.aishub.net",
-  "ais_forward_port_help": "服务为您的站点分配的端口"
+  "ais_forward_port_help": "服务为您的站点分配的端口",
+  "Position to noforeignland": "位置发送到 noforeignland",
+  "Send the position to noforeignland": "将位置发送到 noforeignland",
+  "Key of the boat": "船的密钥",
+  "Key of the application": "应用程序的密钥",
+  "nfl_help": "船的位置每 10 分钟发送到 noforeignland.com，使船在其地图上自动移动。只有当船以至少 1.5 节的速度航行了至少 80 米时才会发送一个点，因此锚泊时的摆动不会被发送。没有移动时，位置每天发送一次，使船保持活跃。没有互联网时，这些点会等待。",
+  "nfl_boat_key_help": "在 noforeignland.com 上：Account > Settings > Boat tracking > API Key（应用中不显示）",
+  "nfl_app_key_help": "每个程序都需要 noforeignland 提供的自己的密钥：请向 support@noforeignland.com 申请"
 }

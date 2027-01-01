@@ -201,6 +201,28 @@ show the place of the receiving station on their map.
 | `aisForward.lastSent` | when the last one went |
 | `aisForward.error` | why nothing can be sent, e.g. the host is not found; empty when all is well |
 
+## Position to noforeignland
+[noforeignland](https://www.noforeignland.com) shows boats on a map. nmea can send the position of the own boat there,
+so that the boat moves on that map by itself: switch it on in the settings on the tab "Position to noforeignland" and
+enter two keys:
+
+- the key of the boat: on the website of noforeignland under Account > Settings > Boat tracking > API Key (the app does
+  not show it);
+- the key of the application: noforeignland gives every program its own one, ask support@noforeignland.com for it.
+
+The track goes every 10 minutes, as with noforeignland's own plugin. Not every position is sent: one is looked at every
+10 s, and it is kept when the boat went at least 1.5 kn since the one looked at before, it is at least 80 m from the last
+one kept and at least a minute later. So swinging at anchor is not sent. When nothing was sent for a day, the position
+goes once, so that the boat stays active where it lies. Without the internet the points wait in a file of the instance,
+at most a week of them, and go with the next try. A track that went is not sent again, or noforeignland would show it
+twice. The positions come from the bus, or from the substitute values when the bus has no position.
+
+| State | Content |
+|-------|---------|
+| `noForeignLand.lastSent` | when the last track went |
+| `noForeignLand.waiting` | points waiting to be sent |
+| `noForeignLand.error` | why nothing can be sent, e.g. a wrong key; empty when all is well |
+
 ## Substitute values
 If a sensor fails on the way, or the gateway is not reachable at all, nmea can go on with values from elsewhere: the wind
 of a weather service, the position, course and speed of a second GPS, and so on. Switch it on in the settings on the tab
@@ -291,6 +313,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 - (@ioSofting) Autopilot: after a command `autoPilot.heading` shows the true heading as always, not the magnetic one until the next report of the pilot
 - (@ioSofting) devices widgets: a click just beside the gear opens the settings of the tile, not its big dialog
 - (@ioSofting) The AIS messages that the boat receives can go to a service on the internet such as AISHub, as `!AIVDM` sentences over UDP
+- (@ioSofting) The position of the boat can go to noforeignland, so that the boat moves on its map by itself
 
 ### 3.4.2 (2026-12-17)
 - (@GermanBluefox) Commands to the media player, the autopilot and the anchor alarm are confirmed with ack

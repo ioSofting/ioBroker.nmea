@@ -1,5 +1,6 @@
-import { type AdapterOptions, Adapter, I18n } from '@iobroker/adapter-core';
+import { type AdapterOptions, Adapter, I18n, getAbsoluteInstanceDataDir } from '@iobroker/adapter-core';
 import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { exec, type ExecException } from 'node:child_process';
 import { find } from 'geo-tz';
 import { FromPgn } from '@canboat/canboatjs';
@@ -42,6 +43,7 @@ import { Supplement } from './lib/supplement';
 import type { GenericDriver } from './lib/genericDriver';
 import { SignalKServer } from './lib/signalK';
 import { AisForward } from './lib/aisForward';
+import { NoForeignLand } from './lib/noForeignLand';
 import { warnIfUsedByOthers } from './lib/usedResources';
 import { ENGINE_J1939_PGNS, processEngineJ1939 } from './lib/engineJ1939';
 import { AddressClaim } from './lib/addressClaim';
@@ -163,6 +165,8 @@ export class NmeaAdapter extends Adapter {
 
     private signalKServer: SignalKServer | null = null;
     private aisForward: AisForward | null = null;
+
+    private noForeignLand: NoForeignLand | null = null;
 
     private addressClaim: AddressClaim | null = null;
 
@@ -760,6 +764,7 @@ export class NmeaAdapter extends Adapter {
                 // the anchor alarm must not wait for a GPS that is dead
                 this.anchorAlarm?.onPosition(position.lat, position.lon);
                 this.anchorTracker?.onNmeaPosition(position.lat, position.lon);
+                this.noForeignLand?.onPosition(position.lat, position.lon);
             }
             await this.publishSubstitutions(failed);
         } catch (e) {
@@ -920,6 +925,7 @@ export class NmeaAdapter extends Adapter {
         if (typeof fields.latitude === 'number' && typeof fields.longitude === 'number') {
             this.anchorAlarm?.onNmeaPosition(fields.latitude, fields.longitude);
             this.anchorTracker?.onNmeaPosition(fields.latitude, fields.longitude);
+            this.noForeignLand?.onPosition(fields.latitude, fields.longitude);
         }
     }
 
@@ -1775,6 +1781,24 @@ export class NmeaAdapter extends Adapter {
                 this.log.warn('AIS is not sent to the internet: the host or the port is missing in the settings');
             }
         }
+
+        if (this.config.nflEnabled) {
+            const boatKey = (this.config.nflBoatKey || '').trim();
+            const appKey = (this.config.nflAppKey || '').trim();
+            if (boatKey && appKey) {
+                this.noForeignLand = new NoForeignLand(this, {
+                    boatKey,
+                    appKey,
+                    file: join(getAbsoluteInstanceDataDir(this), 'noforeignland.json'),
+                    userAgent: `ioBroker.nmea/${this.version || ''}`,
+                });
+                await this.noForeignLand.start();
+            } else {
+                this.log.warn(
+                    'The position does not go to noforeignland: the key of the boat or of the application is missing in the settings',
+                );
+            }
+        }
     }
 
     /** `info.orcaCore` exists only if an Orca Core is used */
@@ -2355,6 +2379,8 @@ export class NmeaAdapter extends Adapter {
             this.signalKServer = null;
             this.aisForward?.stop();
             this.aisForward = null;
+            this.noForeignLand?.stop();
+            this.noForeignLand = null;
             this.addressClaim?.stop();
             this.addressClaim = null;
             this.simulateAddressClaim?.stop();

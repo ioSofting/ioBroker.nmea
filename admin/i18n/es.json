@@ -163,5 +163,12 @@
   "UDP port": "Puerto UDP",
   "ais_forward_help": "Los mensajes AIS de los otros barcos que oye tu receptor se envían a un servicio en internet, como AISHub, en NMEA 0183 (!AIVDM) por UDP. El propio barco no se envía. Estos servicios muestran el lugar de la estación receptora en su mapa.",
   "ais_forward_host_help": "Para AISHub: data.aishub.net",
-  "ais_forward_port_help": "El puerto que el servicio asignó a tu estación"
+  "ais_forward_port_help": "El puerto que el servicio asignó a tu estación",
+  "Position to noforeignland": "Posición a noforeignland",
+  "Send the position to noforeignland": "Enviar la posición a noforeignland",
+  "Key of the boat": "Clave del barco",
+  "Key of the application": "Clave de la aplicación",
+  "nfl_help": "La posición del barco va a noforeignland.com cada 10 minutos, para que el barco se mueva solo en su mapa. Un punto solo se envía si el barco recorrió al menos 80 m a 1,5 nudos o más, así que el borneo en el fondeo no se envía. Sin movimiento, la posición va una vez al día para que el barco siga activo. Sin internet, los puntos esperan.",
+  "nfl_boat_key_help": "En noforeignland.com: Account > Settings > Boat tracking > API Key (no se ve en la app)",
+  "nfl_app_key_help": "Cada programa necesita su propia clave de noforeignland: pide una a support@noforeignland.com"
 }

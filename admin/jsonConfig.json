@@ -510,6 +510,57 @@
                 }
             }
         },
+        "noForeignLand": {
+            "type": "panel",
+            "label": "Position to noforeignland",
+            "items": {
+                "_nflHelp": {
+                    "type": "staticText",
+                    "text": "nfl_help",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "nflEnabled": {
+                    "newLine": true,
+                    "label": "Send the position to noforeignland",
+                    "type": "checkbox",
+                    "default": false,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "nflBoatKey": {
+                    "newLine": true,
+                    "label": "Key of the boat",
+                    "help": "nfl_boat_key_help",
+                    "type": "password",
+                    "visible": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4,
+                    "disabled": "!data.nflEnabled"
+                },
+                "nflAppKey": {
+                    "label": "Key of the application",
+                    "help": "nfl_app_key_help",
+                    "type": "password",
+                    "visible": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4,
+                    "disabled": "!data.nflEnabled"
+                }
+            }
+        },
         "autopilot": {
             "type": "panel",
             "label": "Autopilot",

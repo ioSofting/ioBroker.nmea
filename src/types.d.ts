@@ -131,6 +131,12 @@ export interface NmeaConfig extends ioBroker.AdapterConfig {
     aisForwardHost?: string;
     /** The UDP port that the service gave the station */
     aisForwardPort?: number | string;
+    /** Send the own position to noforeignland.com */
+    nflEnabled?: boolean;
+    /** The key of the boat, from the account on noforeignland.com */
+    nflBoatKey?: string;
+    /** The key of the application, that noforeignland gives for a program */
+    nflAppKey?: string;
 
     /**
      * Optional foreign state ID providing a boat position as a "lat;lon" string or as a JSON

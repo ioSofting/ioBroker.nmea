@@ -501,6 +501,9 @@
     "aisForwardEnabled": false,
     "aisForwardHost": "data.aishub.net",
     "aisForwardPort": "",
+    "nflEnabled": false,
+    "nflBoatKey": "",
+    "nflAppKey": "",
     "auxPosition": "",
     "chainLength": "",
     "notificationInstance": "",
@@ -516,6 +519,8 @@
     "substituteTimeout": 10,
     "substitute": []
   },
+  "protectedNative": ["nflBoatKey", "nflAppKey"],
+  "encryptedNative": ["nflBoatKey", "nflAppKey"],
   "objects": [],
   "instanceObjects": [
     {

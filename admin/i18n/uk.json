@@ -163,5 +163,12 @@
   "UDP port": "UDP-порт",
   "ais_forward_help": "Повідомлення AIS інших суден, які чує ваш приймач, передаються до інтернет-сервісу, наприклад AISHub, у форматі NMEA 0183 (!AIVDM) через UDP. Власне судно не передається. Такі сервіси показують місце приймальної станції на своїй карті.",
   "ais_forward_host_help": "Для AISHub: data.aishub.net",
-  "ais_forward_port_help": "Порт, який сервіс виділив вашій станції"
+  "ais_forward_port_help": "Порт, який сервіс виділив вашій станції",
+  "Position to noforeignland": "Позиція в noforeignland",
+  "Send the position to noforeignland": "Надсилати позицію в noforeignland",
+  "Key of the boat": "Ключ човна",
+  "Key of the application": "Ключ застосунку",
+  "nfl_help": "Позиція човна кожні 10 хвилин надсилається на noforeignland.com, щоб човен сам рухався на їхній карті. Точка надсилається, лише якщо човен пройшов щонайменше 80 м зі швидкістю від 1,5 вузла, тож рискання на якорі не надсилається. Без руху позиція надсилається раз на день, щоб човен залишався активним. Без інтернету точки чекають.",
+  "nfl_boat_key_help": "На noforeignland.com: Account > Settings > Boat tracking > API Key (у застосунку не показується)",
+  "nfl_app_key_help": "Кожній програмі потрібен власний ключ від noforeignland: попросіть його на support@noforeignland.com"
 }
