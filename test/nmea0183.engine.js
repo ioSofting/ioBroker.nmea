@@ -2,7 +2,13 @@ const assert = require('node:assert/strict');
 const dgram = require('node:dgram');
 const net = require('node:net');
 const canboat = require('@canboat/canboatjs');
-const { makeSentence, Nmea0183Encoder, Nmea0183Reader, parseSentence } = require('../build/lib/nmea0183');
+const {
+    makeSentence,
+    Nmea0183Encoder,
+    Nmea0183Reader,
+    parseSentence,
+    substitutePgns,
+} = require('../build/lib/nmea0183');
 const { Nmea0183Server } = require('../build/lib/nmea0183Server');
 const { checkPgnRequest } = require('../build/lib/pgnsFromAdapters');
 
@@ -236,6 +242,43 @@ describe('NMEA 0183 for the apps on board', () => {
             'A',
         ]);
         assert.equal(s.AIVDM?.[0], '1');
+    });
+
+    it('sends the substitute values when the bus does not deliver them, once a second', () => {
+        const encoder = new Nmea0183Encoder();
+        // as Substitutes.resolve() gives them: kn, degrees, m
+        const states = new Map([
+            ['cogSogRapidUpdate.cogTrue', 215],
+            ['cogSogRapidUpdate.sog', 6.2],
+            ['vesselHeading.headingTrue', 207.5],
+            ['windData.windSpeedTrue', 18],
+            ['windData.windDirectionTrue', 190],
+            ['windData.windAngleApparent', -30],
+            ['windData.windSpeedApparent', 12],
+            ['waterDepth.waterDepthTrue', 4.2],
+            ['speed.speedWaterReferenced', null],
+        ]);
+        const sentences = tick => {
+            const out = {};
+            for (const { pgn, fields } of substitutePgns(states, { lat: 45, lon: -10 })) {
+                for (const sentence of encoder.encode(pgn, fields, NOW + tick)) {
+                    assert.ok(parseSentence(sentence), sentence);
+                    out[sentence.slice(1, sentence.indexOf(','))] = sentence.split('*')[0].split(',').slice(1);
+                }
+            }
+            return out;
+        };
+        const first = sentences(0);
+        assert.deepEqual(first.GPRMC.slice(6, 8), ['6.20', '215.0']);
+        assert.deepEqual(first.GPVTG.slice(0, 2), ['215.0', 'T']);
+        assert.deepEqual(first.IIHDT, ['207.5', 'T']);
+        assert.deepEqual(first.IIMWD.slice(0, 2), ['190.0', 'T']);
+        assert.deepEqual(first.IIMWV, ['330.0', 'R', '12.0', 'N', 'A']);
+        assert.deepEqual(first.IIDPT, ['4.20', '0.00', '']);
+        assert.ok(!('IIVHW' in first), 'no speed through the water: unknown');
+        // a timer a little early is still the next second
+        assert.ok('GPRMC' in sentences(960));
+        assert.deepEqual(Object.keys(sentences(1100)), []);
     });
 
     it('reads the navigation of an app that follows a route', () => {
@@ -472,6 +515,15 @@ describe('NMEA 0183 for the apps on board', () => {
             now += 11_000;
             app.write(`${rmb}\r\n`);
             await until(() => written.length === 4);
+            app.destroy();
+        });
+
+        it('sends the substitute values to the apps', async () => {
+            await start();
+            const app = await connect();
+            server.onSubstitutes(new Map([['vesselHeading.headingTrue', 90]]), { lat: 45, lon: -10 });
+            await until(() => app.lines.length === 4);
+            assert.deepEqual(app.lines.map(line => line.slice(0, 6)).sort(), ['$GPGGA', '$GPGLL', '$GPRMC', '$IIHDT']);
             app.destroy();
         });
 

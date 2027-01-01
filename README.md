@@ -221,6 +221,10 @@ the settings on the tab "NMEA 0183 for apps"; in the app, connect to TCP with th
 Heading, wind, rudder and rate of turn go out up to four times a second, the rest once a second. For apps that only
 listen to UDP, the same sentences can also go as datagrams to an address, e.g. the broadcast address of the network.
 
+What the bus does not deliver and a [substitute value](#substitute-values) stands for goes out as well: the position,
+the course and speed over ground, the heading, the speed through the water, the depth and the wind of the substitutes,
+e.g. the position of a second GPS and the wind of a weather service while the gateway is switched off.
+
 With *Take over the navigation of the apps*, an app that follows a route and sends `RMB`, `APB` or `XTE` over its
 connection navigates on the bus (129283, 129284): the chart plotter shows it and the autopilot in Track follows it. Only
 while no other device navigates: not while a chart plotter or marine-nav sends the navigation, and the navigation of an
@@ -323,7 +327,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 -->
 ## Changelog
 ### **WORK IN PROGRESS**
-- (@ioSofting) NMEA 0183 for apps on board (OpenCPN, iNavX, Aqua Map ...) over TCP and UDP; an app that follows a route may navigate on the bus
+- (@ioSofting) NMEA 0183 for apps on board (OpenCPN, iNavX, Aqua Map ...) over TCP and UDP, also with the substitute values when the bus does not deliver; an app that follows a route may navigate on the bus
 - (@ioSofting) Other adapters may write a man overboard (PGN 127233) and the navigation to a waypoint (PGN 129283, 129284, 129285) to the bus with the message `writePgn`, and no other PGN; marine-nav uses it for a "go to" without a chart plotter
 - (@ioSofting) Anchor alarm: only three positions in a row outside the circle give the alarm, so one jump of the GPS gives none; it is over when the boat stays inside the circle for a minute
 - (@ioSofting) The data can be read from an Orca Core over the network, instead of a gateway or beside it for everything that the gateway does not deliver

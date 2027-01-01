@@ -381,7 +381,8 @@ export class Nmea0183Encoder {
      */
     private isDue(key: string, now: number, every: number): boolean {
         const last = this.sent.get(key);
-        if (last !== undefined && now - last < every && now >= last) {
+        // a little early counts: what comes once a second by a timer is not always a full second apart
+        if (last !== undefined && now - last < every * 0.9 && now >= last) {
             return false;
         }
         this.sent.set(key, now);
@@ -702,6 +703,85 @@ export class Nmea0183Encoder {
             out.push(makeSentence('IIXDR', ['P', (pascal / 100_000).toFixed(5), 'B', 'Barometer']));
         }
     }
+}
+
+// ---- the substitute values ----------------------------------------------------------------------------------------
+
+const KN_TO_MS = 1852 / 3600;
+const DEG_TO_RAD = Math.PI / 180;
+
+/** A PGN made of substitute values, as canboat would give it */
+export interface SubstitutePgn {
+    pgn: number;
+    fields: Fields;
+}
+
+/**
+ * The substitute values of the values that the bus does not deliver now (`Substitutes.resolve()`, in the units of the
+ * states: kn, degrees, m) as the PGNs they stand for, so that the apps get them as they would get the ones of the bus
+ *
+ * @param states the substitute values by state ID; null: unknown
+ * @param position the substitute of the position
+ * @param position.lat latitude
+ * @param position.lon longitude
+ */
+export function substitutePgns(
+    states: Map<string, unknown>,
+    position: { lat: number; lon: number } | null,
+): SubstitutePgn[] {
+    const value = (id: string): number | null => num(states.get(id));
+    const out: SubstitutePgn[] = [];
+    const heading = value('vesselHeading.headingTrue');
+    if (heading !== null) {
+        out.push({ pgn: 127250, fields: { heading: heading * DEG_TO_RAD, reference: 'True' } });
+    }
+    const cog = value('cogSogRapidUpdate.cogTrue');
+    const sog = value('cogSogRapidUpdate.sog');
+    if (cog !== null || sog !== null) {
+        out.push({
+            pgn: 129026,
+            fields: {
+                cogReference: 'True',
+                cog: cog === null ? undefined : cog * DEG_TO_RAD,
+                sog: sog === null ? undefined : sog * KN_TO_MS,
+            },
+        });
+    }
+    if (position) {
+        out.push({ pgn: 129025, fields: { latitude: position.lat, longitude: position.lon } });
+    }
+    const stw = value('speed.speedWaterReferenced');
+    if (stw !== null) {
+        out.push({ pgn: 128259, fields: { speedWaterReferenced: stw * KN_TO_MS } });
+    }
+    const depth = value('waterDepth.depth');
+    const trueDepth = value('waterDepth.waterDepthTrue');
+    if (depth !== null) {
+        out.push({ pgn: 128267, fields: { depth } });
+    } else if (trueDepth !== null) {
+        out.push({ pgn: 128267, fields: { depth: trueDepth, offset: 0 } });
+    }
+    const wind = (angle: number | null, speed: number | null, reference: string): void => {
+        if (angle !== null || speed !== null) {
+            out.push({
+                pgn: 130306,
+                fields: {
+                    windAngle: angle === null ? undefined : angle * DEG_TO_RAD,
+                    windSpeed: speed === null ? undefined : speed * KN_TO_MS,
+                    reference,
+                },
+            });
+        }
+    };
+    const trueSpeed = value('windData.windSpeedTrue');
+    wind(value('windData.windDirectionTrue'), trueSpeed, 'True (ground referenced to North)');
+    // the angle of the true wind is the direction of the wind less the heading
+    const trueAngle = value('windData.windAngleTrue');
+    if (trueAngle !== null) {
+        wind(trueAngle, trueSpeed, 'True (boat referenced)');
+    }
+    wind(value('windData.windAngleApparent'), value('windData.windSpeedApparent'), 'Apparent');
+    return out;
 }
 
 // ---- in: the navigation of an app ---------------------------------------------------------------------------------

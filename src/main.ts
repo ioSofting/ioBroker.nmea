@@ -762,6 +762,8 @@ export class NmeaAdapter extends Adapter {
             for (const [id, val] of states) {
                 await this.writeSubstitute(id, val);
             }
+            // the apps get them too, as if the bus delivered them
+            this.nmea0183?.onSubstitutes(states, position);
             if (position) {
                 // the anchor alarm must not wait for a GPS that is dead
                 this.anchorAlarm?.onPosition(position.lat, position.lon);

@@ -7,7 +7,7 @@
  */
 import dgram from 'node:dgram';
 import net from 'node:net';
-import { ENCODED_PGNS, Nmea0183Encoder, Nmea0183Reader, type NavigationPgn } from './nmea0183';
+import { ENCODED_PGNS, Nmea0183Encoder, Nmea0183Reader, type NavigationPgn, substitutePgns } from './nmea0183';
 import { registerUsedResource, type UsedResource } from './usedResources';
 
 /** At most so many apps at a time */
@@ -210,6 +210,20 @@ export class Nmea0183Server {
         if (pgn === 129283 || pgn === 129284) {
             this.otherNavigationAt = this.now();
             this.send(this.encoder.encode(pgn, fields, this.now()));
+        }
+    }
+
+    /**
+     * The substitute values of what the bus does not deliver now, e.g. the position of another GPS or the wind of a
+     * weather service: the apps get them as sentences as well
+     *
+     * @param states the substitute values by state ID, as `Substitutes.resolve()` gives them
+     * @param position the substitute of the position
+     */
+    onSubstitutes(states: Map<string, unknown>, position: { lat: number; lon: number } | null): void {
+        const now = this.now();
+        for (const { pgn, fields } of substitutePgns(states, position)) {
+            this.send(this.encoder.encode(pgn, fields, now));
         }
     }
 
