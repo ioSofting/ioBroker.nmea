@@ -201,6 +201,37 @@ show the place of the receiving station on their map.
 | `aisForward.lastSent` | when the last one went |
 | `aisForward.error` | why nothing can be sent, e.g. the host is not found; empty when all is well |
 
+## NMEA 0183 for apps
+Apps on board such as OpenCPN, iNavX or Aqua Map read NMEA 0183 over the network. Switch it on in
+the settings on the tab "NMEA 0183 for apps"; in the app, connect to TCP with the address of ioBroker and the port
+(10110 by default). Up to 16 apps at a time get:
+
+| Sentence | From |
+|----------|------|
+| `RMC`, `GGA`, `GLL`, `ZDA`, `VTG` | position, time, course and speed over ground (129025, 129026, 129029, 126992) |
+| `HDG`, `HDT` | heading, with the magnetic variation of the bus (127250, 127258) |
+| `VHW`, `VLW` | speed through the water and log (128259, 128275) |
+| `DBT`, `DPT` | depth (128267) |
+| `MWV`, `MWD` | apparent and true wind, the direction of the wind (130306) |
+| `MTW`, `XDR` | water and air temperature, pressure, humidity (130310, 130311, 130312, 130314, 130316) |
+| `RSA`, `ROT` | rudder and rate of turn (127245, 127251) |
+| `XTE`, `RMB`, `APB` | the navigation to a waypoint of a chart plotter or of marine-nav (129283, 129284) |
+| `!AIVDM` | the AIS of the other ships |
+
+Heading, wind, rudder and rate of turn go out up to four times a second, the rest once a second. For apps that only
+listen to UDP, the same sentences can also go as datagrams to an address, e.g. the broadcast address of the network.
+
+With *Take over the navigation of the apps*, an app that follows a route and sends `RMB`, `APB` or `XTE` over its
+connection navigates on the bus (129283, 129284): the chart plotter shows it and the autopilot in Track follows it. Only
+while no other device navigates: not while a chart plotter or marine-nav sends the navigation, and the navigation of an
+app does not go back to it.
+
+| State | Content |
+|-------|---------|
+| `nmea0183.clients` | apps connected over TCP |
+| `nmea0183.navigation` | when the navigation of an app last went on the bus |
+| `nmea0183.error` | why NMEA 0183 does not work, e.g. the port is used by another program |
+
 ## Position to noforeignland
 [noforeignland](https://www.noforeignland.com) shows boats on a map. nmea can send the position of the own boat there,
 so that the boat moves on that map by itself: switch it on in the settings on the tab "Position to noforeignland" and
@@ -292,6 +323,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 -->
 ## Changelog
 ### **WORK IN PROGRESS**
+- (@ioSofting) NMEA 0183 for apps on board (OpenCPN, iNavX, Aqua Map ...) over TCP and UDP; an app that follows a route may navigate on the bus
 - (@ioSofting) Other adapters may write a man overboard (PGN 127233) and the navigation to a waypoint (PGN 129283, 129284, 129285) to the bus with the message `writePgn`, and no other PGN; marine-nav uses it for a "go to" without a chart plotter
 - (@ioSofting) Anchor alarm: only three positions in a row outside the circle give the alarm, so one jump of the GPS gives none; it is over when the boat stays inside the circle for a minute
 - (@ioSofting) The data can be read from an Orca Core over the network, instead of a gateway or beside it for everything that the gateway does not deliver

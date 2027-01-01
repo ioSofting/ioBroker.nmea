@@ -170,5 +170,14 @@
   "Key of the application": "应用程序的密钥",
   "nfl_help": "船的位置每 10 分钟发送到 noforeignland.com，使船在其地图上自动移动。只有当船以至少 1.5 节的速度航行了至少 80 米时才会发送一个点，因此锚泊时的摆动不会被发送。没有移动时，位置每天发送一次，使船保持活跃。没有互联网时，这些点会等待。",
   "nfl_boat_key_help": "在 noforeignland.com 上：Account > Settings > Boat tracking > API Key（应用中不显示）",
-  "nfl_app_key_help": "每个程序都需要 noforeignland 提供的自己的密钥：请向 support@noforeignland.com 申请"
+  "nfl_app_key_help": "每个程序都需要 noforeignland 提供的自己的密钥：请向 support@noforeignland.com 申请",
+  "NMEA 0183 for apps": "面向应用的 NMEA 0183",
+  "nmea0183_help": "船上的应用（如 OpenCPN、iNavX 或 Aqua Map）以 NMEA 0183 获取总线数据：位置、航向和航速、艏向、水深、计程、风、温度、气压、前往航点的导航以及其他船舶的 AIS。在应用中用此 ioBroker 的地址和下方端口建立 TCP 连接。",
+  "Send NMEA 0183 to the apps on board": "向船上应用发送 NMEA 0183",
+  "TCP port": "TCP 端口",
+  "nmea0183_port_help": "10110 是网络上 NMEA 0183 的常用端口",
+  "Also as UDP to": "同时通过 UDP 发送到",
+  "nmea0183_udp_host_help": "用于只监听 UDP 的应用：网络的广播地址（例如 10.0.0.255）或单个设备的地址；留空：仅 TCP",
+  "Take over the navigation of the apps": "接管应用的导航",
+  "nmea0183_navigation_help": "按航线航行的应用（RMB、APB、XTE）会在总线上导航：海图仪显示它，Track 模式下的自动驾驶仪跟随它。仅在没有海图仪和 marine-nav 导航时。"
 }

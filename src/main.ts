@@ -43,6 +43,7 @@ import { Supplement } from './lib/supplement';
 import type { GenericDriver } from './lib/genericDriver';
 import { SignalKServer } from './lib/signalK';
 import { AisForward } from './lib/aisForward';
+import { Nmea0183Server } from './lib/nmea0183Server';
 import { NoForeignLand } from './lib/noForeignLand';
 import { warnIfUsedByOthers } from './lib/usedResources';
 import { ENGINE_J1939_PGNS, processEngineJ1939 } from './lib/engineJ1939';
@@ -165,6 +166,7 @@ export class NmeaAdapter extends Adapter {
 
     private signalKServer: SignalKServer | null = null;
     private aisForward: AisForward | null = null;
+    private nmea0183: Nmea0183Server | null = null;
 
     private noForeignLand: NoForeignLand | null = null;
 
@@ -1513,6 +1515,7 @@ export class NmeaAdapter extends Adapter {
             }
 
             this.signalKServer?.onPGN(data);
+            this.nmea0183?.onPGN(data);
             this.autoPilot?.onPGN(data);
             if (!isSupplement) {
                 // only what the own receiver heard goes to the internet
@@ -1769,6 +1772,30 @@ export class NmeaAdapter extends Adapter {
             this.signalKServer.setOwnShip(this.ownShip.info);
             await warnIfUsedByOthers(this, this.signalKServer.usedResource(port));
             this.signalKServer.start(port);
+        }
+
+        if (this.config.nmea0183Enabled) {
+            const port = parseInt(this.config.nmea0183Port as unknown as string, 10);
+            const udpPort = parseInt(this.config.nmea0183UdpPort as unknown as string, 10);
+            const src = this.config.simulateAddress || 204;
+            this.nmea0183 = new Nmea0183Server(this, {
+                port: port > 0 && port < 65536 ? port : 10110,
+                udpHost: (this.config.nmea0183UdpHost || '').trim(),
+                udpPort: udpPort > 0 && udpPort < 65536 ? udpPort : 10110,
+                acceptNavigation: !!this.config.nmea0183Navigation,
+                src,
+                writePgn: ({ pgn, fields }) => {
+                    if (!this.nmeaDriver) {
+                        throw new Error('no connection to the bus');
+                    }
+                    if (!this.pgnRate.take()) {
+                        throw new Error('too many PGNs in one second');
+                    }
+                    this.nmeaDriver.write(checkPgnRequest({ pgn, fields }, src) as WritePgnData);
+                },
+            });
+            await warnIfUsedByOthers(this, this.nmea0183.usedResource());
+            await this.nmea0183.start();
         }
 
         const aisPort = parseInt(this.config.aisForwardPort as unknown as string, 10);
@@ -2337,7 +2364,10 @@ export class NmeaAdapter extends Adapter {
                 throw new Error('too many PGNs in one second');
             }
             // the list of the waypoints of 129285 is a field the type does not know
-            this.nmeaDriver.write(checkPgnRequest(obj.message, this.config.simulateAddress || 204) as WritePgnData);
+            const request = checkPgnRequest(obj.message, this.config.simulateAddress || 204);
+            this.nmeaDriver.write(request as WritePgnData);
+            // the apps see the navigation of marine-nav, and do not navigate at the same time
+            this.nmea0183?.onAdapterPgn(request.pgn, request.fields);
             answer = { ok: true };
         } catch (e) {
             answer = { error: (e as Error).message };
@@ -2379,6 +2409,8 @@ export class NmeaAdapter extends Adapter {
             this.signalKServer = null;
             this.aisForward?.stop();
             this.aisForward = null;
+            this.nmea0183?.stop();
+            this.nmea0183 = null;
             this.noForeignLand?.stop();
             this.noForeignLand = null;
             this.addressClaim?.stop();

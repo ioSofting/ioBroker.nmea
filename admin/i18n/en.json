@@ -170,5 +170,14 @@
   "Key of the application": "Key of the application",
   "nfl_help": "The position of the boat goes to noforeignland.com every 10 minutes, so that the boat moves on its map by itself. A point is sent only when the boat went at least 80 m at 1.5 kn or more, so swinging at anchor is not sent. Without movement the position goes once a day, so that the boat stays active. Without internet the points wait.",
   "nfl_boat_key_help": "On noforeignland.com: Account > Settings > Boat tracking > API Key (not shown in the app)",
-  "nfl_app_key_help": "Every program needs its own key from noforeignland: ask support@noforeignland.com for one"
+  "nfl_app_key_help": "Every program needs its own key from noforeignland: ask support@noforeignland.com for one",
+  "NMEA 0183 for apps": "NMEA 0183 for apps",
+  "nmea0183_help": "Apps on board such as OpenCPN, iNavX or Aqua Map get the data of the bus as NMEA 0183: position, course and speed, heading, depth, log, wind, temperatures, pressure, the navigation to a waypoint and the AIS of the other ships. In the app, connect to TCP with the address of this ioBroker and the port below.",
+  "Send NMEA 0183 to the apps on board": "Send NMEA 0183 to the apps on board",
+  "TCP port": "TCP port",
+  "nmea0183_port_help": "10110 is the usual port of NMEA 0183 over the network",
+  "Also as UDP to": "Also as UDP to",
+  "nmea0183_udp_host_help": "For apps that only listen to UDP: the broadcast address of the network (e.g. 10.0.0.255) or the address of one device; empty: only TCP",
+  "Take over the navigation of the apps": "Take over the navigation of the apps",
+  "nmea0183_navigation_help": "An app that follows a route (RMB, APB, XTE) navigates on the bus: the chart plotter shows it and the autopilot in Track follows it. Only while no chart plotter and no marine-nav navigate."
 }

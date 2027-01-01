@@ -170,5 +170,14 @@
   "Key of the application": "Klucz aplikacji",
   "nfl_help": "Pozycja łodzi co 10 minut trafia do noforeignland.com, aby łódź sama przesuwała się na ich mapie. Punkt jest wysyłany tylko wtedy, gdy łódź przepłynęła co najmniej 80 m z prędkością co najmniej 1,5 węzła, więc myszkowanie na kotwicy nie jest wysyłane. Bez ruchu pozycja jest wysyłana raz dziennie, aby łódź pozostała aktywna. Bez internetu punkty czekają.",
   "nfl_boat_key_help": "Na noforeignland.com: Account > Settings > Boat tracking > API Key (niewidoczny w aplikacji)",
-  "nfl_app_key_help": "Każdy program potrzebuje własnego klucza od noforeignland: poproś o niego na support@noforeignland.com"
+  "nfl_app_key_help": "Każdy program potrzebuje własnego klucza od noforeignland: poproś o niego na support@noforeignland.com",
+  "NMEA 0183 for apps": "NMEA 0183 dla aplikacji",
+  "nmea0183_help": "Aplikacje na pokładzie, takie jak OpenCPN, iNavX czy Aqua Map, otrzymują dane magistrali jako NMEA 0183: pozycję, kurs i prędkość, kurs kompasowy, głębokość, log, wiatr, temperatury, ciśnienie, nawigację do punktu i AIS innych statków. W aplikacji ustaw połączenie TCP z adresem tego ioBroker i portem poniżej.",
+  "Send NMEA 0183 to the apps on board": "Wysyłaj NMEA 0183 do aplikacji na pokładzie",
+  "TCP port": "Port TCP",
+  "nmea0183_port_help": "10110 to zwykły port NMEA 0183 w sieci",
+  "Also as UDP to": "Także przez UDP do",
+  "nmea0183_udp_host_help": "Dla aplikacji, które słuchają tylko UDP: adres rozgłoszeniowy sieci (np. 10.0.0.255) lub adres jednego urządzenia; puste: tylko TCP",
+  "Take over the navigation of the apps": "Przejmuj nawigację z aplikacji",
+  "nmea0183_navigation_help": "Aplikacja, która prowadzi trasą (RMB, APB, XTE), nawiguje na magistrali: ploter to pokazuje, a autopilot w trybie Track za nią podąża. Tylko gdy nie nawiguje żaden ploter ani marine-nav."
 }

@@ -170,5 +170,14 @@
   "Key of the application": "Sleutel van de applicatie",
   "nfl_help": "De positie van de boot gaat elke 10 minuten naar noforeignland.com, zodat de boot vanzelf over hun kaart beweegt. Een punt wordt alleen verstuurd als de boot minstens 80 m aflegde met 1,5 kn of meer, zodat zwaaien voor anker niet wordt verstuurd. Zonder beweging gaat de positie één keer per dag, zodat de boot actief blijft. Zonder internet wachten de punten.",
   "nfl_boat_key_help": "Op noforeignland.com: Account > Settings > Boat tracking > API Key (niet zichtbaar in de app)",
-  "nfl_app_key_help": "Elk programma heeft een eigen sleutel van noforeignland nodig: vraag er een aan bij support@noforeignland.com"
+  "nfl_app_key_help": "Elk programma heeft een eigen sleutel van noforeignland nodig: vraag er een aan bij support@noforeignland.com",
+  "NMEA 0183 for apps": "NMEA 0183 voor apps",
+  "nmea0183_help": "Apps aan boord zoals OpenCPN, iNavX of Aqua Map krijgen de gegevens van de bus als NMEA 0183: positie, koers en snelheid, koers, diepte, log, wind, temperaturen, luchtdruk, de navigatie naar een waypoint en de AIS van andere schepen. Maak in de app een TCP-verbinding met het adres van deze ioBroker en de poort hieronder.",
+  "Send NMEA 0183 to the apps on board": "NMEA 0183 naar de apps aan boord sturen",
+  "TCP port": "TCP-poort",
+  "nmea0183_port_help": "10110 is de gebruikelijke poort van NMEA 0183 via het netwerk",
+  "Also as UDP to": "Ook als UDP naar",
+  "nmea0183_udp_host_help": "Voor apps die alleen UDP ontvangen: het broadcastadres van het netwerk (bijv. 10.0.0.255) of het adres van één apparaat; leeg: alleen TCP",
+  "Take over the navigation of the apps": "De navigatie van de apps overnemen",
+  "nmea0183_navigation_help": "Een app die een route volgt (RMB, APB, XTE) navigeert op de bus: de kaartplotter toont het en de stuurautomaat in Track volgt hem. Alleen zolang geen kaartplotter en geen marine-nav navigeert."
 }

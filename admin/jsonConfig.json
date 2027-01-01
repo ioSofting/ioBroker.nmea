@@ -510,6 +510,86 @@
                 }
             }
         },
+        "nmea0183": {
+            "type": "panel",
+            "label": "NMEA 0183 for apps",
+            "items": {
+                "_nmea0183Help": {
+                    "type": "staticText",
+                    "text": "nmea0183_help",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "nmea0183Enabled": {
+                    "newLine": true,
+                    "label": "Send NMEA 0183 to the apps on board",
+                    "type": "checkbox",
+                    "default": false,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "nmea0183Port": {
+                    "newLine": true,
+                    "label": "TCP port",
+                    "help": "nmea0183_port_help",
+                    "type": "number",
+                    "min": 1,
+                    "max": 65535,
+                    "default": 10110,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4,
+                    "disabled": "!data.nmea0183Enabled"
+                },
+                "nmea0183UdpHost": {
+                    "newLine": true,
+                    "label": "Also as UDP to",
+                    "help": "nmea0183_udp_host_help",
+                    "type": "text",
+                    "default": "",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4,
+                    "disabled": "!data.nmea0183Enabled"
+                },
+                "nmea0183UdpPort": {
+                    "label": "UDP port",
+                    "type": "number",
+                    "min": 1,
+                    "max": 65535,
+                    "default": 10110,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4,
+                    "disabled": "!data.nmea0183Enabled || !data.nmea0183UdpHost"
+                },
+                "nmea0183Navigation": {
+                    "newLine": true,
+                    "label": "Take over the navigation of the apps",
+                    "help": "nmea0183_navigation_help",
+                    "type": "checkbox",
+                    "default": false,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "disabled": "!data.nmea0183Enabled"
+                }
+            }
+        },
         "noForeignLand": {
             "type": "panel",
             "label": "Position to noforeignland",

@@ -131,6 +131,15 @@ export interface NmeaConfig extends ioBroker.AdapterConfig {
     aisForwardHost?: string;
     /** The UDP port that the service gave the station */
     aisForwardPort?: number | string;
+    /** NMEA 0183 for the apps on board: a TCP server that sends the sentences of the bus */
+    nmea0183Enabled?: boolean;
+    /** Its TCP port, 10110 by default */
+    nmea0183Port?: number | string;
+    /** The sentences also as UDP datagrams to this address, e.g. the broadcast address; empty: not */
+    nmea0183UdpHost?: string;
+    nmea0183UdpPort?: number | string;
+    /** The navigation of an app (RMB, APB, XTE) goes on the bus as 129283 and 129284 */
+    nmea0183Navigation?: boolean;
     /** Send the own position to noforeignland.com */
     nflEnabled?: boolean;
     /** The key of the boat, from the account on noforeignland.com */
