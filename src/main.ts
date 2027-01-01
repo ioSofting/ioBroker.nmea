@@ -62,6 +62,7 @@ import { PGNS_WITHOUT_STATES, registerRaymarinePgns } from './lib/raymarinePgns'
 import { dropImplausibleFields } from './lib/plausibility';
 import { describeField, type FieldInfo } from './lib/fieldTypes';
 import { answerStateUsages, StateUsageCache } from './lib/stateUsages';
+import { checkPgnRequest, PgnRate } from './lib/pgnsFromAdapters';
 
 const pgnPath = require.resolve('@canboat/ts-pgns').replace(/\\/g, '/').split('/');
 pgnPath.pop();
@@ -190,6 +191,8 @@ export class NmeaAdapter extends Adapter {
 
     /** The failed values as last published */
     private substitutions: Substitution[] = [];
+    /** the PGNs other adapters wrote in the last second */
+    private readonly pgnRate = new PgnRate();
 
     /** When the failure of a value was logged, ms: a loose contact must not fill the log */
     private substituteLogged: Record<string, number> = {};
@@ -2248,6 +2251,11 @@ export class NmeaAdapter extends Adapter {
                 }
                 break;
 
+            case 'writePgn':
+                // the man overboard and the navigation of marine-nav: only the PGNs of pgnsFromAdapters.ts
+                this.writePgnFromAdapter(obj);
+                break;
+
             case 'getHealth':
                 // admin asks during its check of the system health (common.supportedMessages.health)
                 if (obj.callback) {
@@ -2270,6 +2278,32 @@ export class NmeaAdapter extends Adapter {
             default:
                 this.log.warn(`Unknown command: ${obj.command}`);
                 break;
+        }
+    }
+
+    /**
+     * Writes a PGN of another adapter to the bus, if it is one that may be written
+     *
+     * @param obj the message "writePgn"
+     */
+    private writePgnFromAdapter(obj: ioBroker.Message): void {
+        let answer: { ok: true } | { error: string };
+        try {
+            if (!this.nmeaDriver) {
+                throw new Error('no connection to the bus');
+            }
+            if (!this.pgnRate.take()) {
+                throw new Error('too many PGNs in one second');
+            }
+            // the list of the waypoints of 129285 is a field the type does not know
+            this.nmeaDriver.write(checkPgnRequest(obj.message, this.config.simulateAddress || 204) as WritePgnData);
+            answer = { ok: true };
+        } catch (e) {
+            answer = { error: (e as Error).message };
+            this.log.debug(`writePgn of ${obj.from}: ${answer.error}`);
+        }
+        if (obj.callback) {
+            this.sendTo(obj.from, obj.command, answer, obj.callback);
         }
     }
 
