@@ -184,6 +184,23 @@ What the boat is comes from there as well:
 
 A value that is not known is `null`.
 
+## AIS to the internet
+Services such as [AISHub](https://www.aishub.net) collect what AIS receivers hear and give it back as one picture of
+all ships. nmea can send them the AIS messages that the boat receives: switch it on in the settings on the tab
+"AIS to the internet" and enter the host and the UDP port that the service gave the station (for AISHub the host is
+`data.aishub.net`).
+
+The messages of NMEA 2000 (PGN 129038, 129039, 129040, 129041, 129794, 129809, 129810) are written back into the
+sentences of the receiver, `!AIVDM` of NMEA 0183, and go out one sentence a UDP datagram. The own boat is not sent,
+and nothing that came from elsewhere than the own receiver, e.g. from an Orca Core beside the gateway. Such services
+show the place of the receiving station on their map.
+
+| State | Content |
+|-------|---------|
+| `aisForward.sentences` | sentences sent since the start |
+| `aisForward.lastSent` | when the last one went |
+| `aisForward.error` | why nothing can be sent, e.g. the host is not found; empty when all is well |
+
 ## Substitute values
 If a sensor fails on the way, or the gateway is not reachable at all, nmea can go on with values from elsewhere: the wind
 of a weather service, the position, course and speed of a second GPS, and so on. Switch it on in the settings on the tab
@@ -273,6 +290,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 - (@ioSofting) Autopilot: commands are dropped while the gateway is not connected. Before, they were sent when it was back, and the autopilot could take over the helm by itself
 - (@ioSofting) Autopilot: after a command `autoPilot.heading` shows the true heading as always, not the magnetic one until the next report of the pilot
 - (@ioSofting) devices widgets: a click just beside the gear opens the settings of the tile, not its big dialog
+- (@ioSofting) The AIS messages that the boat receives can go to a service on the internet such as AISHub, as `!AIVDM` sentences over UDP
 
 ### 3.4.2 (2026-12-17)
 - (@GermanBluefox) Commands to the media player, the autopilot and the anchor alarm are confirmed with ack

@@ -156,5 +156,12 @@
   "Orca Core address": "Адреса Orca Core",
   "orca_ip_help": "IP-адреса. Порожньо: адаптер сам шукає Orca Core у мережі",
   "Also read an Orca Core": "Додатково читати Orca Core",
-  "orca_enabled_help": "Бере з нього те, чого не передає шлюз, а в разі відмови шлюзу все"
+  "orca_enabled_help": "Бере з нього те, чого не передає шлюз, а в разі відмови шлюзу все",
+  "AIS to the internet": "AIS в інтернет",
+  "Send AIS to the internet": "Надсилати AIS в інтернет",
+  "Host": "Хост",
+  "UDP port": "UDP-порт",
+  "ais_forward_help": "Повідомлення AIS інших суден, які чує ваш приймач, передаються до інтернет-сервісу, наприклад AISHub, у форматі NMEA 0183 (!AIVDM) через UDP. Власне судно не передається. Такі сервіси показують місце приймальної станції на своїй карті.",
+  "ais_forward_host_help": "Для AISHub: data.aishub.net",
+  "ais_forward_port_help": "Порт, який сервіс виділив вашій станції"
 }

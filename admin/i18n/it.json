@@ -156,5 +156,12 @@
   "Orca Core address": "Indirizzo dell'Orca Core",
   "orca_ip_help": "Indirizzo IP. Vuoto: l'adattatore cerca l'Orca Core nella rete",
   "Also read an Orca Core": "Leggere anche un Orca Core",
-  "orca_enabled_help": "Ne prende ciò che il gateway non fornisce, e tutto se il gateway si guasta"
+  "orca_enabled_help": "Ne prende ciò che il gateway non fornisce, e tutto se il gateway si guasta",
+  "AIS to the internet": "AIS su Internet",
+  "Send AIS to the internet": "Inviare AIS su Internet",
+  "Host": "Host",
+  "UDP port": "Porta UDP",
+  "ais_forward_help": "I messaggi AIS delle altre navi ricevuti dal tuo ricevitore vengono inoltrati a un servizio su Internet, come AISHub, in NMEA 0183 (!AIVDM) via UDP. La propria barca non viene inviata. Questi servizi mostrano la posizione della stazione ricevente sulla loro mappa.",
+  "ais_forward_host_help": "Per AISHub: data.aishub.net",
+  "ais_forward_port_help": "La porta che il servizio ha assegnato alla tua stazione"
 }

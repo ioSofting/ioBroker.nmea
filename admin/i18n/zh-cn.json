@@ -156,5 +156,12 @@
   "Orca Core address": "Orca Core 地址",
   "orca_ip_help": "IP 地址。留空：适配器在网络中自动查找 Orca Core",
   "Also read an Orca Core": "同时读取 Orca Core",
-  "orca_enabled_help": "从中获取网关未提供的数据；网关故障时获取全部数据"
+  "orca_enabled_help": "从中获取网关未提供的数据；网关故障时获取全部数据",
+  "AIS to the internet": "AIS 发送到互联网",
+  "Send AIS to the internet": "将 AIS 发送到互联网",
+  "Host": "主机",
+  "UDP port": "UDP 端口",
+  "ais_forward_help": "您的接收机收到的其他船只的 AIS 报文将以 NMEA 0183（!AIVDM）格式通过 UDP 转发到互联网服务，例如 AISHub。不会发送本船信息。此类服务会在其地图上显示接收站的位置。",
+  "ais_forward_host_help": "AISHub：data.aishub.net",
+  "ais_forward_port_help": "服务为您的站点分配的端口"
 }

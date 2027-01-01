@@ -125,6 +125,12 @@ export interface NmeaConfig extends ioBroker.AdapterConfig {
     signalKEnabled: boolean;
     signalKPort: number;
     signalKBidirectional: boolean;
+    /** Send the AIS messages of the other ships to a service on the internet, e.g. AISHub */
+    aisForwardEnabled?: boolean;
+    /** Its host, e.g. data.aishub.net */
+    aisForwardHost?: string;
+    /** The UDP port that the service gave the station */
+    aisForwardPort?: number | string;
 
     /**
      * Optional foreign state ID providing a boat position as a "lat;lon" string or as a JSON

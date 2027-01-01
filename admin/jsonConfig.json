@@ -458,6 +458,58 @@
                 }
             }
         },
+        "aisForward": {
+            "type": "panel",
+            "label": "AIS to the internet",
+            "items": {
+                "_aisForwardHelp": {
+                    "type": "staticText",
+                    "text": "ais_forward_help",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "aisForwardEnabled": {
+                    "newLine": true,
+                    "label": "Send AIS to the internet",
+                    "type": "checkbox",
+                    "default": false,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "aisForwardHost": {
+                    "newLine": true,
+                    "label": "Host",
+                    "help": "ais_forward_host_help",
+                    "type": "text",
+                    "default": "data.aishub.net",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4,
+                    "disabled": "!data.aisForwardEnabled"
+                },
+                "aisForwardPort": {
+                    "label": "UDP port",
+                    "help": "ais_forward_port_help",
+                    "type": "number",
+                    "min": 1,
+                    "max": 65535,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4,
+                    "disabled": "!data.aisForwardEnabled"
+                }
+            }
+        },
         "autopilot": {
             "type": "panel",
             "label": "Autopilot",

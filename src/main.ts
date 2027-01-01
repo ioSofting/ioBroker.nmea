@@ -41,6 +41,7 @@ import OrcaCore, { findOrcaCores } from './lib/orcaCore';
 import { Supplement } from './lib/supplement';
 import type { GenericDriver } from './lib/genericDriver';
 import { SignalKServer } from './lib/signalK';
+import { AisForward } from './lib/aisForward';
 import { warnIfUsedByOthers } from './lib/usedResources';
 import { ENGINE_J1939_PGNS, processEngineJ1939 } from './lib/engineJ1939';
 import { AddressClaim } from './lib/addressClaim';
@@ -161,6 +162,7 @@ export class NmeaAdapter extends Adapter {
     private supplement: Supplement | null = null;
 
     private signalKServer: SignalKServer | null = null;
+    private aisForward: AisForward | null = null;
 
     private addressClaim: AddressClaim | null = null;
 
@@ -1506,6 +1508,10 @@ export class NmeaAdapter extends Adapter {
 
             this.signalKServer?.onPGN(data);
             this.autoPilot?.onPGN(data);
+            if (!isSupplement) {
+                // only what the own receiver heard goes to the internet
+                this.aisForward?.onPGN(data);
+            }
 
             if (PGNS_WITHOUT_STATES.has(data.pgn)) {
                 return;
@@ -1757,6 +1763,17 @@ export class NmeaAdapter extends Adapter {
             this.signalKServer.setOwnShip(this.ownShip.info);
             await warnIfUsedByOthers(this, this.signalKServer.usedResource(port));
             this.signalKServer.start(port);
+        }
+
+        const aisPort = parseInt(this.config.aisForwardPort as unknown as string, 10);
+        const aisHost = (this.config.aisForwardHost || '').trim();
+        if (this.config.aisForwardEnabled) {
+            if (aisHost && aisPort > 0 && aisPort < 65536) {
+                this.aisForward = new AisForward(this, { host: aisHost, port: aisPort });
+                await this.aisForward.start();
+            } else {
+                this.log.warn('AIS is not sent to the internet: the host or the port is missing in the settings');
+            }
         }
     }
 
@@ -2336,6 +2353,8 @@ export class NmeaAdapter extends Adapter {
             );
             this.signalKServer?.stop();
             this.signalKServer = null;
+            this.aisForward?.stop();
+            this.aisForward = null;
             this.addressClaim?.stop();
             this.addressClaim = null;
             this.simulateAddressClaim?.stop();
