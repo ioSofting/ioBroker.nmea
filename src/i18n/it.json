@@ -8,5 +8,8 @@
   "Substitute values": "Valori sostitutivi",
   "Substitute values are used": "Vengono usati valori sostitutivi",
   "Values that the bus does not deliver": "Valori che il bus non fornisce",
-  "Orca Core connected": "Orca Core connesso"
+  "Orca Core connected": "Orca Core connesso",
+  "DSC calls of the VHF radio": "Chiamate DSC della radio VHF",
+  "The last DSC call (JSON)": "L'ultima chiamata DSC (JSON)",
+  "The last DSC distress call (JSON)": "L'ultima chiamata di soccorso DSC (JSON)"
 }

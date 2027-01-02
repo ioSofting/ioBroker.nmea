@@ -8,5 +8,8 @@
   "Substitute values": "Замісні значення",
   "Substitute values are used": "Використовуються замісні значення",
   "Values that the bus does not deliver": "Значення, які шина не передає",
-  "Orca Core connected": "Orca Core підключено"
+  "Orca Core connected": "Orca Core підключено",
+  "DSC calls of the VHF radio": "Виклики DSC радіостанції УКХ",
+  "The last DSC call (JSON)": "Останній виклик DSC (JSON)",
+  "The last DSC distress call (JSON)": "Останній сигнал лиха DSC (JSON)"
 }

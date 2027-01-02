@@ -184,6 +184,23 @@ What the boat is comes from there as well:
 
 A value that is not known is `null`.
 
+## DSC calls of the VHF radio
+A VHF radio with DSC on the bus passes the calls it receives on (PGN 129808), e.g. a distress alert of a ship nearby
+or its relay by a coast station. nmea writes each call whole as JSON, also a second one alike:
+
+| State | Content |
+|-------|---------|
+| `dsc.last` | the last call |
+| `dsc.distress` | the last distress call: an alert, its relay or its acknowledgement |
+
+The fields: `received` (ms), `format` (e.g. `Distress`, `All ships`, `Individual stations`), `category` (`Routine`,
+`Safety`, `Urgency`, `Distress`), `address` (its ten digits) and `station` (the MMSI in it: the station that sent a
+distress alert or relays it), `nature` (in a distress call, e.g. `Sinking`, `Man overboard`, `EPIRB emission`),
+`telecommand` and `mode`, `rxChannel` and `txChannel` (e.g. `16`), `phone`, `lat` and `lon` (null without a
+position), `positionTime` (UTC, `HH:MM`) and `distressMmsi` (the ship in distress, if the call names it). canboat reads
+the addresses as binary numbers; nmea takes their digits from the bytes of the PGN. marine-nav shows a distress call as
+an emergency signal on the chart.
+
 ## AIS to the internet
 Services such as [AISHub](https://www.aishub.net) collect what AIS receivers hear and give it back as one picture of
 all ships. nmea can send them the AIS messages that the boat receives: switch it on in the settings on the tab
@@ -327,6 +344,7 @@ NMEA 2000 decoding by [canboatjs](https://github.com/canboat/canboatjs), using t
 -->
 ## Changelog
 ### **WORK IN PROGRESS**
+- (@ioSofting) The DSC calls of the VHF radio (PGN 129808) whole as JSON in `dsc.last`, the distress calls also in `dsc.distress`
 - (@ioSofting) NMEA 0183 for apps on board (OpenCPN, iNavX, Aqua Map ...) over TCP and UDP, also with the substitute values when the bus does not deliver; an app that follows a route may navigate on the bus
 - (@ioSofting) Other adapters may write a man overboard (PGN 127233) and the navigation to a waypoint (PGN 129283, 129284, 129285) to the bus with the message `writePgn`, and no other PGN; marine-nav uses it for a "go to" without a chart plotter
 - (@ioSofting) Anchor alarm: only three positions in a row outside the circle give the alarm, so one jump of the GPS gives none; it is over when the boat stays inside the circle for a minute

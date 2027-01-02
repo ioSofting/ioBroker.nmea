@@ -8,5 +8,8 @@
   "Substitute values": "替代值",
   "Substitute values are used": "正在使用替代值",
   "Values that the bus does not deliver": "总线未提供的值",
-  "Orca Core connected": "Orca Core 已连接"
+  "Orca Core connected": "Orca Core 已连接",
+  "DSC calls of the VHF radio": "VHF 电台的 DSC 呼叫",
+  "The last DSC call (JSON)": "最后一次 DSC 呼叫 (JSON)",
+  "The last DSC distress call (JSON)": "最后一次 DSC 遇险呼叫 (JSON)"
 }

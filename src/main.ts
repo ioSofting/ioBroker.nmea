@@ -67,6 +67,7 @@ import { dropImplausibleFields } from './lib/plausibility';
 import { describeField, type FieldInfo } from './lib/fieldTypes';
 import { answerStateUsages, StateUsageCache } from './lib/stateUsages';
 import { checkPgnRequest, PgnRate } from './lib/pgnsFromAdapters';
+import { decodeDsc, isDistressCall } from './lib/dsc';
 
 const pgnPath = require.resolve('@canboat/ts-pgns').replace(/\\/g, '/').split('/');
 pgnPath.pop();
@@ -144,6 +145,9 @@ export class NmeaAdapter extends Adapter {
     private autoPilot: AutoPilot | null = null;
 
     private fusion: Fusion | null = null;
+
+    /** The states of the DSC calls are there */
+    private dscCreated = false;
 
     private simulationsValues: Record<string, number | null> = {};
     /** The foreign states the settings name, for `getStateUsages`; built once per language */
@@ -1097,6 +1101,54 @@ export class NmeaAdapter extends Adapter {
         return parts.map(p => p[0].toUpperCase() + p.substring(1).toLowerCase()).join('_');
     }
 
+    /**
+     * A DSC call of the VHF radio (PGN 129808): the whole call as JSON in `dsc.last`, every time, so that a second call
+     * alike is seen as well; a distress call also in `dsc.distress`
+     *
+     * @param data the PGN with its bytes
+     */
+    async processDsc(data: PGN & { rawData?: number[] }): Promise<void> {
+        const call = data.rawData ? decodeDsc(data.rawData) : null;
+        if (!call) {
+            this.log.debug('DSC call without its bytes: not decoded');
+            return;
+        }
+        if (!this.dscCreated) {
+            this.dscCreated = true;
+            await this.setObjectNotExistsAsync('dsc', {
+                type: 'channel',
+                common: { name: I18n.getTranslatedObject('DSC calls of the VHF radio') },
+                native: {},
+            });
+            for (const [id, name] of [
+                ['dsc.last', 'The last DSC call (JSON)'],
+                ['dsc.distress', 'The last DSC distress call (JSON)'],
+            ]) {
+                await this.setObjectNotExistsAsync(id, {
+                    type: 'state',
+                    common: {
+                        name: I18n.getTranslatedObject(name),
+                        type: 'string',
+                        role: 'json',
+                        read: true,
+                        write: false,
+                        def: '',
+                    },
+                    native: {},
+                });
+            }
+        }
+        const json = JSON.stringify(call);
+        await this.setState('dsc.last', json, true);
+        if (isDistressCall(call)) {
+            const who = call.distressMmsi || call.station || 'unknown';
+            this.log.info(
+                `DSC distress (${call.format}${call.nature ? `, ${call.nature}` : ''}) of ${who}${call.station && call.station !== who ? ` from ${call.station}` : ''}`,
+            );
+            await this.setState('dsc.distress', json, true);
+        }
+    }
+
     async processPressureEvent(data: PGN): Promise<void> {
         const fields: Record<string, any> = data.fields;
         const source: string = fields.source || '';
@@ -1522,6 +1574,9 @@ export class NmeaAdapter extends Adapter {
             if (!isSupplement) {
                 // only what the own receiver heard goes to the internet
                 this.aisForward?.onPGN(data);
+            }
+            if (data.pgn === 129808) {
+                await this.processDsc(data);
             }
 
             if (PGNS_WITHOUT_STATES.has(data.pgn)) {

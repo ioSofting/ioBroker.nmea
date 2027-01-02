@@ -8,5 +8,8 @@
   "Substitute values": "Замещающие значения",
   "Substitute values are used": "Используются замещающие значения",
   "Values that the bus does not deliver": "Значения, которые шина не передаёт",
-  "Orca Core connected": "Orca Core подключён"
+  "Orca Core connected": "Orca Core подключён",
+  "DSC calls of the VHF radio": "Вызовы DSC радиостанции УКВ",
+  "The last DSC call (JSON)": "Последний вызов DSC (JSON)",
+  "The last DSC distress call (JSON)": "Последний сигнал бедствия DSC (JSON)"
 }

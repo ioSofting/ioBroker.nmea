@@ -8,5 +8,8 @@
   "Substitute values": "Vervangende waarden",
   "Substitute values are used": "Vervangende waarden worden gebruikt",
   "Values that the bus does not deliver": "Waarden die de bus niet levert",
-  "Orca Core connected": "Orca Core verbonden"
+  "Orca Core connected": "Orca Core verbonden",
+  "DSC calls of the VHF radio": "DSC-oproepen van de marifoon",
+  "The last DSC call (JSON)": "De laatste DSC-oproep (JSON)",
+  "The last DSC distress call (JSON)": "De laatste DSC-noodoproep (JSON)"
 }
